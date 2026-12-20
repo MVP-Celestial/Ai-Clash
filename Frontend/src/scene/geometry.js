@@ -1,10 +1,11 @@
 import * as THREE from 'three'
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // userData for parts that move or change, so Bake leaves them out of the merge
 export const LIVE = { live: true }
 
-export function roundedShape(w, h, r, Type = THREE.Shape) {
-  const s = new Type()
+export function roundedShape(w, h, r) {
+  const s = new THREE.Shape()
   const x = w / 2, y = h / 2
   r = Math.min(r, x, y)
   s.moveTo(-x + r, -y)
@@ -19,73 +20,92 @@ export function roundedShape(w, h, r, Type = THREE.Shape) {
   return s
 }
 
-// A solid with rounded edges. `taper` shrinks the back, like a picture tube.
-export function slab(w, h, d, { r = 0.06, bevel = 0.025, taper = 1, hole } = {}) {
+// A solid with soft edges, centred on the origin. `r` rounds the outline, `bevel` the rim.
+export function slab(w, h, d, { r = 0.06, bevel = 0.025 } = {}) {
   const shape = roundedShape(w - bevel * 2, h - bevel * 2, Math.max(0.001, r - bevel))
-  if (hole) shape.holes.push(roundedShape(hole[0] + bevel * 2, hole[1] + bevel * 2, hole[2] + bevel, THREE.Path))
   const g = new THREE.ExtrudeGeometry(shape, {
-    depth: Math.max(0.001, d - bevel * 2), bevelSize: bevel, bevelThickness: bevel, bevelSegments: bevel > 0.02 ? 3 : 1,
-    curveSegments: r > 0.3 ? 14 : r > 0.08 ? 6 : 3,
+    depth: Math.max(0.001, d - bevel * 2), bevelSize: bevel, bevelThickness: bevel,
+    bevelSegments: bevel > 0.04 ? 7 : 3, curveSegments: r > 0.5 ? 28 : r > 0.12 ? 12 : 6,
   })
   g.translate(0, 0, -d / 2 + bevel)
-  if (taper !== 1) {
-    const p = g.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      const k = THREE.MathUtils.lerp(taper, 1, THREE.MathUtils.smoothstep(p.getZ(i) / d + 0.5, 0, 1))
-      p.setX(i, p.getX(i) * k)
-      p.setY(i, p.getY(i) * k)
+  // extrusions come out faceted; this makes the curves read as one smooth surface
+  return toCreasedNormals(g, 0.7)
+}
+
+// A fan blade: narrow at the hub, full and rounded at the tip, with a little pitch
+export function bladeGeometry(length, width, pitch) {
+  const s = new THREE.Shape()
+  s.moveTo(-width * 0.14, 0)
+  s.bezierCurveTo(-width * 0.3, length * 0.4, -width * 0.75, length * 0.75, -width * 0.35, length * 0.97)
+  s.quadraticCurveTo(width * 0.1, length * 1.06, width * 0.42, length * 0.9)
+  s.bezierCurveTo(width * 0.5, length * 0.6, width * 0.2, length * 0.3, width * 0.14, 0)
+  const g = new THREE.ShapeGeometry(s, 10)
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) p.setZ(i, p.getX(i) * pitch)
+  g.computeVertexNormals()
+  return g
+}
+
+// An arcade token: a six-sided ring around a small diamond, facing +z
+export function tokenGeometry(r, thick) {
+  const corners = (n, size, turn = 0) => Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2 + turn
+    return new THREE.Vector2(Math.cos(a) * size, Math.sin(a) * size)
+  })
+  const ring = new THREE.Shape(corners(6, r))
+  ring.holes.push(new THREE.Path(corners(6, r * 0.66).reverse()))
+  const solid = { depth: thick, bevelSize: r * 0.06, bevelThickness: r * 0.06, bevelSegments: 2 }
+  const parts = [new THREE.ExtrudeGeometry(ring, solid), new THREE.ExtrudeGeometry(new THREE.Shape(corners(4, r * 0.4)), solid)]
+  const token = mergeGeometries(parts).translate(0, 0, -thick / 2)
+  parts.forEach((g) => g.dispose())
+  return token
+}
+
+// A tidy grid of round holes, as on a loudspeaker
+export function dotGrid(cols, rows, gap, radius) {
+  const dots = []
+  for (let x = 0; x < cols; x++) {
+    for (let y = 0; y < rows; y++) {
+      dots.push(new THREE.CircleGeometry(radius, 14).translate((x - (cols - 1) / 2) * gap, (y - (rows - 1) / 2) * gap, 0))
     }
-    g.computeVertexNormals()
   }
+  const merged = mergeGeometries(dots)
+  dots.forEach((d) => d.dispose())
+  return merged
+}
+
+// A flat pane with slightly domed normals, so it catches the studio lights like real glass
+export function pane(w, h, r, dome = 0.5) {
+  const edge = roundedShape(w, h, r).getSpacedPoints(72).slice(0, -1)
+  const rings = 7
+  const position = [0, 0, 0], normal = [0, 0, 1], index = []
+  const n = new THREE.Vector3()
+  for (let k = 1; k <= rings; k++) {
+    for (const p of edge) {
+      const x = (p.x * k) / rings, y = (p.y * k) / rings
+      position.push(x, y, 0)
+      n.set((x / w) * 2 * dome, (y / h) * 2 * dome, 1).normalize()
+      normal.push(n.x, n.y, n.z)
+    }
+  }
+  const c = edge.length
+  for (let i = 0; i < c; i++) {
+    const j = (i + 1) % c
+    index.push(0, 1 + i, 1 + j)
+    for (let k = 1; k < rings; k++) {
+      const a = 1 + (k - 1) * c, b = a + c
+      index.push(a + i, b + i, b + j, a + i, b + j, a + j)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+  g.setIndex(index)
   return g
 }
 
-// Push a flat geometry outwards like the front of a picture tube.
-export function curved(g, w, h, amount) {
-  const p = g.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) / (w / 2), y = p.getY(i) / (h / 2)
-    p.setZ(i, amount * (1 - x * x * 0.5 - y * y * 0.5))
-  }
-  g.computeVertexNormals()
-  return g
-}
-
-export function bladeGeometry(length, width, twist) {
-  const g = new THREE.PlaneGeometry(width, length, 2, 5)
-  const p = g.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i) + length / 2
-    const a = twist * (1 - (y / length) * 0.5)
-    const k = 0.6 + (y / length) * 0.5
-    p.setXYZ(i, x * k * Math.cos(a), y, x * k * Math.sin(a))
-  }
-  g.computeVertexNormals()
-  return g
-}
-
-const SEGMENTS = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' }
-
-// One seven-segment digit on a 2D canvas
-export function drawDigit(ctx, char, ox, color) {
-  const on = SEGMENTS[char] ?? ''
-  const w = 62, h = 108, t = 13, oy = 10
-  const half = (h - t) / 2
-  const bar = (name, px, py, flat) => {
-    ctx.fillStyle = on.includes(name) ? color : 'rgba(255,255,255,0.035)'
-    ctx.beginPath()
-    const l = flat ? w - t : h / 2 - t / 2
-    const pts = flat
-      ? [[0, t / 2], [t / 2, 0], [l - t / 2, 0], [l, t / 2], [l - t / 2, t], [t / 2, t]]
-      : [[t / 2, 0], [t, t / 2], [t, l - t / 2], [t / 2, l], [0, l - t / 2], [0, t / 2]]
-    pts.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](ox + px + a, oy + py + b))
-    ctx.fill()
-  }
-  bar('a', t / 2, 0, true)
-  bar('g', t / 2, half, true)
-  bar('d', t / 2, h - t, true)
-  bar('f', 0, t / 2 + 1, false)
-  bar('b', w - t, t / 2 + 1, false)
-  bar('e', 0, half + t / 2 + 1, false)
-  bar('c', w - t, half + t / 2 + 1, false)
+// The centre line of a rounded rectangle as a thin tube, for light edges
+export function outline(w, h, r, thick) {
+  const points = roundedShape(w, h, r).getSpacedPoints(96).slice(0, -1).map((p) => new THREE.Vector3(p.x, p.y, 0))
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true, 'catmullrom', 0.3), 160, thick, 8, true)
 }

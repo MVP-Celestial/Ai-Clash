@@ -74,6 +74,7 @@ export function useFaces(id, faces, terminal) {
       u.uGlitch.value = calm ? 0 : m.glitch
       u.uLost.value = m.lost
       u.uPoke.value = m.poke
+      u.uPix.value = THREE.MathUtils.smoothstep(fx.room.night, 0.45, 0.55)
     }
 
     // redrawing text is the costly part, so it runs about 14 times a second

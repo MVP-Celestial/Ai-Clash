@@ -48,7 +48,7 @@ export function Reader() {
 
   if (!id) return null
   return (
-    <aside className="reader" style={{ '--tone': MODELS[id].color }} aria-label={`Answer from ${MODELS[id].name}`}>
+    <aside className="reader" aria-label={`Answer from ${MODELS[id].name}`}>
       <header>
         <Contestants />
         <button type="button" className="quiet" onClick={() => read(null)}>Close</button>

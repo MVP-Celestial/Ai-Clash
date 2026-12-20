@@ -11,6 +11,7 @@ export default defineConfig({
     include: [
       'three',
       'three/addons/utils/BufferGeometryUtils.js',
+      'three/addons/objects/Reflector.js',
       '@react-three/fiber',
       '@react-three/drei',
       '@react-three/postprocessing',

@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import { IDS, MODELS } from '../app/models'
 import { SAMPLE } from '../app/sample'
 import { useClash } from '../app/store'
-import { useTheme } from '../app/theme'
 import { poke } from '../scene/fx'
 import { useKeyboardInset } from './useKeyboardInset'
 
@@ -12,9 +11,8 @@ const STATUS = {
   waiting: 'Thinking…',
   writing: 'Writing…',
   done: 'Finished',
-  failed: 'No signal',
+  failed: 'No answer',
 }
-const state = (status, theme) => (status === 'failed' && theme === 'arcade' ? 'Out of order' : STATUS[status])
 
 // One button per contestant: shows progress, then the score, and opens the answer.
 export function Contestants() {
@@ -22,7 +20,6 @@ export function Contestants() {
   const reading = useClash((s) => s.reading)
   const winner = useClash((s) => s.winner)
   const read = useClash((s) => s.read)
-  const theme = useTheme((s) => s.theme)
   return (
     <div className="contestants">
       {IDS.map((id) => {
@@ -32,14 +29,13 @@ export function Contestants() {
             key={id}
             type="button"
             className="contestant"
-            style={{ '--tone': MODELS[id].color, '--fill': a.score != null ? a.score / 10 : 0 }}
             aria-pressed={reading === id}
             data-winner={winner === id || undefined}
             disabled={!a.text}
             onClick={() => read(reading === id ? null : id)}
           >
             <span className="contestant-name">{MODELS[id].name}</span>
-            <span className="contestant-state">{a.score != null ? one.format(a.score) : state(a.status, theme)}</span>
+            <span className="contestant-state">{a.score != null ? one.format(a.score) : STATUS[a.status]}</span>
           </button>
         )
       })}
@@ -87,6 +83,12 @@ export function Console() {
     poke(IDS[next])
   }
 
+  const samples = (
+    <p className="aside">
+      <button type="button" onClick={() => ask(SAMPLE.question, { sample: true })}>Play a sample round</button>
+    </p>
+  )
+
   return (
     <section className="console" aria-label="Ask the three AIs">
       <div className="switcher">
@@ -101,11 +103,9 @@ export function Console() {
 
       <div className="status">
         <h1 aria-live="polite" data-error={phase === 'error' || undefined}>{headline(clash)}</h1>
-        {phase !== 'idle' && <Contestants />}
+        {phase !== 'idle' && clash.question && <p className="asked">{sample && 'Sample: '}{clash.question}</p>}
+        {phase !== 'idle' && !busy && samples}
       </div>
-      {phase !== 'idle' && clash.question && (
-        <p className="asked">{sample && <b>Sample round, written by hand. </b>}{clash.question}</p>
-      )}
 
       <form onSubmit={submit}>
         <label className="sr-only" htmlFor="question">Your question</label>
@@ -116,7 +116,7 @@ export function Console() {
           rows={1}
           maxLength={4000}
           autoComplete="off"
-          placeholder={phase === 'idle' ? 'Ask anything…' : 'Ask something else…'}
+          placeholder={phase === 'idle' ? 'Ask anything…' : 'Ask again…'}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -128,13 +128,7 @@ export function Console() {
           : <button type="submit" className="key">Ask all three</button>}
       </form>
 
-      {!busy && (
-        <p className="aside">
-          <button type="button" onClick={() => ask(SAMPLE.question, { sample: true })}>Play a sample round</button>
-          {phase === 'idle' && <span className="for-wide">or click a machine to say hello</span>}
-          {phase === 'idle' && <span className="for-narrow">or swipe to meet all three</span>}
-        </p>
-      )}
+      {phase === 'idle' ? samples : <Contestants />}
     </section>
   )
 }

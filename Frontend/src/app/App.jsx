@@ -1,14 +1,13 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import '@fontsource-variable/saira/wdth.css'
+import '@fontsource-variable/mona-sans/standard.css'
 import '@fontsource-variable/martian-mono/wght.css'
-import '@fontsource/bungee/latin-400.css'
-import '@fontsource/vt323/latin-400.css'
 import './App.css'
 import { useClash } from './store'
 import { useSwipe } from './useSwipe'
+import { useArcadeSound } from '../audio/useArcadeSound'
 import { Console } from '../ui/Console'
 import { Reader } from '../ui/Reader'
-import { ThemeSwitch, Wipe } from '../ui/ThemeSwitch'
+import { SoundButton, ThemeSwitch } from '../ui/ThemeSwitch'
 
 const Stage = lazy(() => import('../scene/Stage'))
 
@@ -27,20 +26,23 @@ class SceneBoundary extends Component {
   }
 }
 
-// Screens and name plates are drawn on canvases, so their fonts must load first.
+// Screens, names and the wall type are drawn on canvases, so their fonts must load first.
 const fontsReady = Promise.allSettled([
-  document.fonts.load('800 40px "Saira Variable"'),
-  document.fonts.load('500 25px "Martian Mono Variable"'),
-  document.fonts.load('40px Bungee'),
-  document.fonts.load('25px VT323'),
+  document.fonts.load('900 expanded 40px "Mona Sans Variable"'),
+  document.fonts.load('500 40px "Mona Sans Variable"'),
+  document.fonts.load('450 25px "Martian Mono Variable"'),
 ])
 
 export default function App() {
   const reading = useClash((s) => s.reading)
+  const idle = useClash((s) => s.phase === 'idle')
+  const [flat, setFlat] = useState(false)
   const [fonts, setFonts] = useState(false)
   const [open, setOpen] = useState(false)
   const swipe = useSwipe()
+  useArcadeSound()
   const show = useCallback(() => setOpen(true), [])
+  const fail = useCallback(() => { setFlat(true); setOpen(true) }, [])
 
   useEffect(() => {
     let live = true
@@ -49,21 +51,23 @@ export default function App() {
   }, [])
 
   return (
-    <div className="app" data-reading={reading || undefined}>
+    <div className="app" data-reading={reading || undefined} data-title={(idle && !flat) || undefined}>
       <div className="stage" {...swipe}>
         {fonts && (
-          <SceneBoundary onFail={show}>
+          <SceneBoundary onFail={fail}>
             <Suspense fallback={null}><Stage onReady={show} /></Suspense>
           </SceneBoundary>
         )}
       </div>
       <p className="wordmark" translate="no">AI Clash</p>
-      <ThemeSwitch />
+      <div className="settings">
+        <SoundButton />
+        <ThemeSwitch />
+      </div>
       <main>
         <Console />
         <Reader />
       </main>
-      <Wipe />
       <div className="curtain" data-open={open} />
     </div>
   )

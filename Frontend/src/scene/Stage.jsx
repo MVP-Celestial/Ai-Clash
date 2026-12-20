@@ -1,44 +1,18 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei'
-import { Bloom, ChromaticAberration, EffectComposer, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
-import { BlendFunction, ToneMappingMode } from 'postprocessing'
+import { Bloom, EffectComposer, SMAA, ToneMapping } from '@react-three/postprocessing'
+import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
 import { IDS, MODELS } from '../app/models'
 import { useClash } from '../app/store'
-import { useTheme } from '../app/theme'
 import { calm, directScene, fx, powerUp } from './fx'
 import { Machines } from './Machines'
-import { Feeds, Workshop } from './Room'
-import { Arcade } from './Arcade'
-import { Floor } from './Floor'
-import { Reflections } from './Reflections'
+import { Backdrop } from './Backdrop'
 import { Judge } from './Judge'
+import { Neon } from './Neon'
+import { live } from './materials'
 import { useDpr, useQuality } from './quality'
-
-// Air, reflections and film look of each theme
-const LOOKS = {
-  workshop: {
-    back: '#060605', fog: ['#0d0a07', 0.028], bloom: 0.75, grain: 0.35, fringe: 0.0005,
-    cards: [
-      { color: '#cfeede', intensity: 3, position: [-3, 5, 2], turn: [Math.PI / 2, 0], scale: [5, 0.5] },
-      { color: '#cfeede', intensity: 2, position: [4, 5, 3], turn: [Math.PI / 2, 0], scale: [5, 0.4] },
-      { form: 'circle', color: '#ff8a2e', intensity: 5, position: [6, 3.5, 4], target: [0, 1, 0], scale: [2, 2] },
-      { color: '#ff8a2e', intensity: 1.2, position: [0, 1, -6], scale: [12, 3] },
-      { color: '#6f7c88', intensity: 0.8, position: [0, 2.5, 8], turn: [0, Math.PI], scale: [9, 1.2] },
-    ],
-  },
-  arcade: {
-    back: '#080412', fog: ['#120824', 0.024], bloom: 0.8, grain: 0.18, fringe: 0.0009,
-    cards: [
-      { color: '#ff2e88', intensity: 4, position: [-3, 5, 2], turn: [Math.PI / 2, 0], scale: [5, 0.4] },
-      { color: '#19d8ff', intensity: 4, position: [4, 5, 3], turn: [Math.PI / 2, 0], scale: [5, 0.4] },
-      { color: '#ff2e88', intensity: 3, position: [-8, 2.5, 3], turn: [0, Math.PI / 2], scale: [0.5, 5] },
-      { color: '#19d8ff', intensity: 3, position: [8, 2.5, 3], turn: [0, -Math.PI / 2], scale: [0.5, 5] },
-      { color: '#b9a6ff', intensity: 1.6, position: [0, 3.4, 8], turn: [0, Math.PI], scale: [9, 0.7] },
-    ],
-  },
-}
 
 const FOV = 32
 const HALF = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
@@ -58,9 +32,9 @@ function CameraRig() {
     if (reading || narrow) {
       // stand in front of one machine
       const m = MODELS[reading ?? IDS[focus]]
-      const distance = narrow ? Math.max(8.6, 1.85 / (HALF * aspect)) : 7.4
+      const distance = narrow ? Math.max(8.6, 1.85 / (HALF * aspect)) : Math.max(8.2, 4.1 / (HALF * aspect))
       position.set(m.x + Math.sin(m.turn) * distance, 2.1, m.z + Math.cos(m.turn) * distance)
-      at.set(m.x, narrow ? (reading ? -0.55 : phase === 'idle' ? 1.2 : 0.95) : 1.95, m.z)
+      at.set(m.x, narrow ? (reading ? -0.55 : phase === 'idle' ? 1.2 : 0.95) : 1.42, m.z)
       if (reading && !narrow) {
         // slide sideways so the machine sits left of the answer
         right.set(Math.cos(m.turn), 0, -Math.sin(m.turn)).multiplyScalar(distance * HALF * aspect * 0.5)
@@ -112,18 +86,101 @@ function CameraRig() {
   return null
 }
 
-function Effects({ look }) {
+function Effects() {
   const level = useQuality((s) => s.level)
-  const fringe = useMemo(() => new THREE.Vector2(look.fringe, look.fringe * 0.6), [look])
+  const bloom = useRef()
+  // coloured light is dimmer than white to the eye, so after dark the glow starts sooner
+  useFrame(() => {
+    if (!bloom.current) return
+    const { night } = fx.room
+    bloom.current.luminanceMaterial.threshold = THREE.MathUtils.lerp(1.02, 0.3, night)
+    bloom.current.intensity = THREE.MathUtils.lerp(0.55, 0.85, night)
+  })
   return (
     <EffectComposer key={level} multisampling={level > 2 ? 4 : 0}>
-      <Bloom mipmapBlur intensity={look.bloom} luminanceThreshold={0.85} luminanceSmoothing={0.35} radius={0.72} levels={level > 1 ? 7 : 5} />
-      {level > 2 ? <ChromaticAberration offset={fringe} radialModulation modulationOffset={0.35} /> : <></>}
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      <Vignette offset={0.28} darkness={0.62} />
-      <Noise premultiply blendFunction={BlendFunction.SCREEN} opacity={calm ? 0 : look.grain} />
-      {level === 2 ? <SMAA /> : <></>}
+      {/* only lit pixels and edges pass the threshold, so the white studio stays crisp */}
+      <Bloom ref={bloom} mipmapBlur intensity={0.55} luminanceThreshold={1.02} luminanceSmoothing={0.2} radius={0.66} levels={level > 1 ? 7 : 5} />
+      {/* keeps the plastic colours true, where a film curve would wash them out */}
+      <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+      {level < 3 ? <SMAA /> : <></>}
     </EffectComposer>
+  )
+}
+
+// A soft box overhead, a window on the left and a strip on the right. Baked once.
+const SOFTBOXES = [
+  { intensity: 5.5, position: [0, 6, 1.5], turn: [Math.PI / 2, 0], scale: [9, 4] },
+  { intensity: 3.2, position: [-8, 3, 3.5], turn: [0, Math.PI / 2], scale: [4, 5] },
+  { intensity: 4.5, position: [8, 2.6, 1], turn: [0, -Math.PI / 2], scale: [1.2, 6] },
+  { intensity: 1.1, position: [0, 2.5, 10], turn: [0, Math.PI], scale: [12, 4] },
+]
+
+// The same room after dark: neon on both sides and a violet glow above
+const SIGNS = [
+  { color: '#ff2aa8', intensity: 7, position: [-7, 2.6, 1], turn: [0, Math.PI / 2], scale: [2.4, 6] },
+  { color: '#0fd8e0', intensity: 7, position: [7, 2.6, 1], turn: [0, -Math.PI / 2], scale: [2.4, 6] },
+  { color: '#9a45ff', intensity: 4, position: [0, 6, 0], turn: [Math.PI / 2, 0], scale: [10, 2.4] },
+  { color: '#ff5fc0', intensity: 2.2, position: [-5, 4, 8], turn: [0, Math.PI * 0.8], scale: [1, 5] },
+  { color: '#5fe6ff', intensity: 2.2, position: [5, 4, 8], turn: [0, -Math.PI * 0.8], scale: [1, 5] },
+]
+
+function bake(generator, background, cards) {
+  const room = new THREE.Scene()
+  room.background = new THREE.Color(background)
+  for (const { color = '#ffffff', intensity, position, turn, scale } of cards) {
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide }))
+    card.position.set(...position)
+    card.rotation.set(...turn, 0)
+    card.scale.set(...scale, 1)
+    room.add(card)
+  }
+  const target = generator.fromScene(room, 0.02, 0.1, 100)
+  room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose() })
+  return target
+}
+
+function Lights() {
+  const gl = useThree((s) => s.gl)
+  const get = useThree((s) => s.get)
+  const level = useQuality((s) => s.level)
+  const key = useRef()
+  const left = useRef()
+  const right = useRef()
+  const maps = useRef(null)
+
+  useEffect(() => {
+    const generator = new THREE.PMREMGenerator(gl)
+    const day = bake(generator, '#5b616b', SOFTBOXES)
+    const dark = bake(generator, '#0a0714', SIGNS)
+    generator.dispose()
+    maps.current = { day: day.texture, dark: dark.texture }
+    return () => { maps.current = null; get().scene.environment = null; day.dispose(); dark.dispose() }
+  }, [gl, get])
+
+  useFrame(({ scene }) => {
+    const { night, lamps } = fx.room
+    // the reflections swap halfway through the switch, when the room is darkest
+    if (maps.current) scene.environment = night < 0.5 ? maps.current.day : maps.current.dark
+    const swap = Math.abs(night - 0.5) * 2
+    scene.environmentIntensity = (night < 0.5 ? 0.66 * lamps : 0.75) * (0.25 + 0.75 * swap)
+    key.current.intensity = THREE.MathUtils.lerp(2.3 * lamps, 0.35, night)
+    key.current.color.set('#ffffff').lerp(live.hues[1], night * 0.5)
+    left.current.intensity = THREE.MathUtils.lerp(0.25 * lamps, 5 * (0.4 + 0.6 * lamps), night)
+    right.current.intensity = THREE.MathUtils.lerp(0.5 * lamps, 5 * (0.4 + 0.6 * lamps), night)
+    left.current.color.set('#e8ecff').lerp(live.hues[0], night)
+    right.current.color.set('#e8ecff').lerp(live.hues[2], night)
+  })
+  return (
+    <>
+      <directionalLight
+        ref={key} position={[-4.5, 8, 6.5]} castShadow={level > 0}
+        shadow-mapSize={level > 1 ? [2048, 2048] : [1024, 1024]} shadow-radius={level > 1 ? 9 : 5} shadow-bias={-0.0004} shadow-normalBias={0.03}
+        shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={5} shadow-camera-bottom={-5} shadow-camera-near={2} shadow-camera-far={20}
+      />
+      {/* one from each side and a little behind, to draw a coloured edge on the plastic */}
+      <directionalLight ref={left} position={[-7, 2.6, -1.6]} />
+      <directionalLight ref={right} position={[7, 2.6, -1.6]} />
+    </>
   )
 }
 
@@ -136,16 +193,6 @@ function Ready({ onReady }) {
       powerUp()
       onReady()
     }
-  })
-  return null
-}
-
-// Uncovers the screen once a new theme has drawn a few frames
-function Settled() {
-  const frames = useRef(0)
-  useFrame(() => {
-    frames.current += 1
-    if (frames.current === 4) useTheme.getState().settle()
   })
   return null
 }
@@ -168,8 +215,6 @@ function SlowShadows() {
 }
 
 export default function Stage({ onReady }) {
-  const theme = useTheme((s) => s.theme)
-  const look = LOOKS[theme]
   const dpr = useDpr()
   const level = useQuality((s) => s.level)
   const lower = useQuality((s) => s.lower)
@@ -200,26 +245,23 @@ export default function Stage({ onReady }) {
       flat
       shadows="percentage"
       dpr={dpr}
-      camera={{ position: [0, 2.6, 15], fov: FOV, near: 0.5, far: 60 }}
+      camera={{ position: [0, 2.6, 13], fov: FOV, near: 0.5, far: 60 }}
       gl={{ antialias: false, alpha: false }}
-      onCreated={(state) => { if (import.meta.env.DEV) window.__three = state }}
+      onCreated={(state) => {
+        state.camera.layers.enable(1) // the wall and its type, see Backdrop.jsx
+        if (import.meta.env.DEV) window.__three = state
+      }}
       aria-hidden="true"
     >
-      <color attach="background" args={[look.back]} />
-      <fogExp2 attach="fog" args={look.fog} />
       <PerformanceMonitor key={level} ms={300} iterations={8} bounds={() => [38, 200]} onDecline={lower} />
-      <Reflections theme={theme} cards={look.cards} />
-      <Floor />
-      <group key={`${theme}-room`}>
-        {theme === 'arcade' ? <Arcade /> : <Workshop />}
-        <Feeds />
-        <Machines />
-        <Judge />
-        <Settled />
-      </group>
+      <Lights />
+      <Backdrop />
+      <Neon />
+      <Machines />
+      <Judge />
       {level === 1 && <SlowShadows />}
       <CameraRig />
-      <Effects look={look} />
+      <Effects />
       <Ready onReady={onReady} />
     </Canvas>
   )
