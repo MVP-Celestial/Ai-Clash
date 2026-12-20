@@ -26,6 +26,7 @@
     "@langchain/langgraph": "^1.4.16",
     "@langchain/mistralai": "^1.2.0",
     "@langchain/openrouter": "^0.4.13",
+    "dotenv": "^18.0.10",
     "express": "^5.2.1",
     "langchain": "^1.5.11",
     "zod": "^4.6.5"
