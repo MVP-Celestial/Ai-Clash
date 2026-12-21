@@ -9,6 +9,10 @@ export const black = new THREE.MeshPhysicalMaterial({ color: '#06070a', roughnes
 // the black frame around a screen, flat on purpose: a shiny one sparkles at its thin edge
 export const bezel = new THREE.MeshBasicMaterial({ color: '#050609' })
 export const steel = new THREE.MeshStandardMaterial({ color: '#d9dce2', roughness: 0.22, metalness: 1 })
+// the soft-touch feet a machine stands on
+export const rubber = new THREE.MeshStandardMaterial({ color: '#1a1b20', roughness: 0.9 })
+// how much the studio light streaks across the glass of the screens: none after dark
+export const sheen = { value: 1 }
 // the pane in front of a screen: only its reflections show
 export const glass = new THREE.MeshStandardMaterial({
   color: '#000000', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.12, envMapIntensity: 2.6, depthWrite: false,
@@ -33,6 +37,8 @@ const tones = (id) => {
     edge: new THREE.MeshBasicMaterial({ color: glow }),
     token: new THREE.MeshStandardMaterial({ color: glow, roughness: 0.3, metalness: 0.4, emissive: glow, emissiveIntensity: 1.5 }),
     print: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+    // the badge the name sits on: a step darker than the body, and matte against its gloss
+    plate: new THREE.MeshStandardMaterial({ color: body, roughness: 0.78 }),
   }
 }
 export const KIT = Object.fromEntries(IDS.map((id) => [id, tones(id)]))
@@ -96,5 +102,7 @@ export function paintSet(lead, amount, dt) {
     k.edge.visible = night > 0.02
     k.edge.color.copy(k.glow).multiplyScalar(night * (lit * 1.7 + m.coin * 1.6))
     k.print.color.copy(white).lerp(a.copy(k.glow).multiplyScalar(0.5 + lit * 0.7), night)
+    k.plate.color.copy(k.body.color).multiplyScalar(0.74 - night * 0.2)
   }
+  sheen.value = 1 - THREE.MathUtils.smoothstep(night, 0.05, 0.5)
 }

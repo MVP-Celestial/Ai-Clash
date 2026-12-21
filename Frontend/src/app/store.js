@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { IDS } from './models'
 import { playRound } from './round'
+import { useWins } from './wins'
 
 const emptyAnswers = () =>
   Object.fromEntries(
@@ -63,6 +64,7 @@ export const useClash = create((set, get) => ({
           const ranked = Object.entries(event.scores).sort((a, b) => b[1].score - a[1].score)
           const tied = ranked.length > 1 && ranked[0][1].score === ranked[1][1].score
           const winner = tied ? null : (ranked[0]?.[0] ?? null)
+          if (winner && !sample) useWins.getState().add(winner)
           set((s) => ({ phase: 'verdict', winner, focus: winner ? IDS.indexOf(winner) : s.focus }))
           break
         }

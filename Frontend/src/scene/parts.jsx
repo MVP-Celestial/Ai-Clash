@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { MODELS } from '../app/models'
-import { calm, fx } from './fx'
+import { calm, control, fx } from './fx'
 import { LIVE, dotGrid, outline, pane, slab, tokenGeometry } from './geometry'
-import { KIT, bezel, black, glass, steel } from './materials'
+import { KIT, bezel, black, glass, rubber, sheen, steel } from './materials'
 
 function useGeometry(make, deps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -29,6 +29,7 @@ export function Screen({ id, w, h, r, face, rim = 0.12, depth = 0.6, bevel = 0.0
   const picture = useGeometry(() => new THREE.PlaneGeometry(w, h), [w, h])
   const cover = useGeometry(() => pane(w, h, r), [w, h, r])
   const line = useGeometry(() => outline(w + 0.035, h + 0.035, r + 0.017, 0.011), [w, h, r])
+  const streak = useSheen(w, h)
   const { body, edge } = KIT[id]
   const front = depth / 2
   return (
@@ -39,12 +40,13 @@ export function Screen({ id, w, h, r, face, rim = 0.12, depth = 0.6, bevel = 0.0
       <group userData={LIVE}>
         <mesh geometry={picture} material={face} position-z={front + 0.028} />
         <mesh geometry={cover} material={glass} position-z={front + 0.034} renderOrder={2} />
+        <mesh geometry={cover} material={streak} position-z={front + 0.035} renderOrder={3} />
       </group>
     </group>
   )
 }
 
-// A name printed on the plastic
+// A name printed on a matte badge set into the plastic
 export function Print({ id, height, ...props }) {
   const { texture, ratio } = useMemo(() => {
     const c = document.createElement('canvas')
@@ -64,12 +66,47 @@ export function Print({ id, height, ...props }) {
   const ref = useRef()
   useEffect(() => () => texture.dispose(), [texture])
   useFrame(() => { ref.current.color.copy(KIT[id].print.color) })
+  // the canvas has 8px of margin each side of the word
+  const word = height * (ratio - 16 / 136)
+  const badge = height * 0.78
   return (
-    <mesh userData={LIVE} {...props}>
-      <planeGeometry args={[height * ratio, height]} />
-      <meshBasicMaterial ref={ref} map={texture} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
-    </mesh>
+    <group {...props}>
+      <Slab size={[word + badge * 0.85, badge, 0.03]} r={badge / 2} bevel={0.008} material={KIT[id].plate} position-z={-0.008} />
+      <mesh userData={LIVE} position-z={0.009}>
+        <planeGeometry args={[height * ratio, height]} />
+        <meshBasicMaterial ref={ref} map={texture} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
+      </mesh>
+    </group>
   )
+}
+
+const foot = new THREE.CylinderGeometry(0.1, 0.085, 1, 28)
+// Soft-touch feet between a base and the floor, from height `from` up into the base at `to`
+export function Feet({ at, from, to }) {
+  return at.map(([x, z], i) => (
+    <mesh key={i} geometry={foot} material={rubber} position={[x, (from + to) / 2, z]} scale-y={to - from} castShadow />
+  ))
+}
+
+// A soft streak of studio light across a screen's glass, as on a real pane. Gone after dark.
+function useSheen(w, h) {
+  const material = useMemo(() => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uSize: { value: new THREE.Vector2(w, h) }, uSheen: sheen },
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      varying vec2 vP; uniform vec2 uSize; uniform float uSheen;
+      void main() {
+        vec2 p = vP / uSize;
+        float s = p.x - p.y; // -1 at the top left corner, 1 at the bottom right
+        float broad = smoothstep(0.3, 0.0, abs(s + 0.45));
+        float fine = smoothstep(0.06, 0.0, abs(s + 0.1));
+        float a = (broad * 0.022 + fine * 0.011) * smoothstep(0.7, -0.3, s) * uSheen;
+        gl_FragColor = vec4(vec3(a), 1.0);
+      }`,
+  }), [w, h])
+  useEffect(() => () => material.dispose(), [material])
+  return material
 }
 
 export function Holes({ id, cols, rows, gap = 0.062, radius = 0.017, ...props }) {
@@ -81,10 +118,16 @@ const ball = new THREE.SphereGeometry(0.115, 32, 24)
 const stem = new THREE.CylinderGeometry(0.024, 0.024, 0.26, 16)
 const collar = new THREE.CylinderGeometry(0.12, 0.13, 0.03, 32)
 const cap = new THREE.CylinderGeometry(0.082, 0.086, 0.05, 32)
+// lit rings round the controls, which only show after dark (the edge material)
+const buttonRing = new THREE.TorusGeometry(0.106, 0.008, 8, 40).rotateX(Math.PI / 2)
+const stickRing = new THREE.TorusGeometry(0.142, 0.008, 8, 48).rotateX(Math.PI / 2)
 
-// A joystick that leans the way the cursor moves
-export function Stick({ id, lag = 6, ...props }) {
+// A joystick that leans the way the cursor moves, and springs back when it is pushed.
+// `userData.control` names the part a click presses, see Machine in Machines.jsx.
+export function Stick({ id, index = 0, lag = 6, ...props }) {
   const ref = useRef()
+  const name = `stick${index}`
+  const lean = useRef({ x: 0, z: 0 })
   useFrame((_, delta) => {
     const m = fx.machines[id]
     const { damp } = THREE.MathUtils
@@ -93,31 +136,41 @@ export function Stick({ id, lag = 6, ...props }) {
     const t = performance.now() / 1000
     const x = busy > 0.2 && !calm ? Math.sin(t * 7 + lag) * 0.8 : fx.pointer.x
     const y = busy > 0.2 && !calm ? Math.cos(t * 5.3 + lag) * 0.8 : fx.pointer.y
-    ref.current.rotation.z = damp(ref.current.rotation.z, -x * 0.32, lag, dt)
-    ref.current.rotation.x = damp(ref.current.rotation.x, -y * 0.26, lag, dt)
+    const l = lean.current
+    const push = control(id, name)
+    l.z = damp(l.z, -x * 0.32, lag, dt)
+    l.x = damp(l.x, -y * 0.26, lag, dt)
+    ref.current.rotation.z = l.z - push.x * 0.5
+    ref.current.rotation.x = l.x - push.y * 0.42
   })
   return (
     <group {...props}>
       <mesh geometry={collar} material={black} position-y={0.012} />
+      <mesh geometry={stickRing} material={KIT[id].edge} position-y={0.004} />
       <group ref={ref} userData={LIVE}>
-        <mesh geometry={stem} material={steel} position-y={0.14} />
-        <mesh geometry={ball} material={KIT[id].knob} position-y={0.32} castShadow />
+        <mesh geometry={stem} material={steel} position-y={0.14} userData={{ control: name }} />
+        <mesh geometry={ball} material={KIT[id].knob} position-y={0.32} castShadow userData={{ control: name }} />
       </group>
     </group>
   )
 }
 
-// Push buttons: one dips in turn while the machine is busy
+// Push buttons: one dips in turn while the machine is busy, and any can be pressed
 export function Buttons({ id, at }) {
   const refs = useRef([])
   useFrame(({ clock }) => {
     const m = fx.machines[id]
     const busy = !calm && m.think + m.talk > 0.2
     const down = Math.floor(clock.elapsedTime * 7) % at.length
-    refs.current.forEach((b, i) => { if (b) b.position.y = at[i][1] + (busy && i === down ? -0.004 : 0.022 - 0.028 * m.coin) })
+    refs.current.forEach((b, i) => {
+      if (b) b.position.y = at[i][1] + (busy && i === down ? -0.004 : 0.022 - 0.028 * m.coin) - 0.024 * control(id, `button${i}`).down
+    })
   })
   return at.map((p, i) => (
-    <mesh key={i} ref={(el) => { refs.current[i] = el }} position={p} geometry={cap} material={KIT[id].knob} userData={LIVE} castShadow />
+    <group key={i}>
+      <mesh ref={(el) => { refs.current[i] = el }} position={p} geometry={cap} material={KIT[id].knob} userData={{ live: true, control: `button${i}` }} castShadow />
+      <mesh geometry={buttonRing} material={KIT[id].edge} position={[p[0], p[1] + 0.002, p[2]]} />
+    </group>
   ))
 }
 

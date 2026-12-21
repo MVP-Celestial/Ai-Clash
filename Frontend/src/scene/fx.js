@@ -28,6 +28,8 @@ const machine = () => ({
   coin: 0, // flash of the buttons as it goes in
   hop: 0, // height of the winner's jump
   score: 0,
+  lookX: 0, // a glance the face adds to wherever it looks, after a push of the joystick
+  lookY: 0,
 })
 
 export const fx = {
@@ -44,6 +46,9 @@ export const fx = {
     wave: 0, // how far it has rolled out, in metres
     winner: null,
   },
+  // arcade, after a while with nobody at the controls: one machine at a time shows a card
+  attract: { on: false, feature: null, card: null, step: -1 },
+  controls: {}, // buttons and joysticks someone pressed, see control() below
   pointer: { x: 0, y: 0 },
   hover: null, // the machine under the cursor
   swipe: 0, // how far a finger has dragged the set sideways, in screen widths
@@ -76,6 +81,31 @@ export function poke(id) {
   gsap.fromTo(m, { poke: 1 }, { poke: 0, duration: 1.1, ease: 'elastic.out(1, 0.3)' })
 }
 
+// The state of one button or joystick: how far it is held down, which way it leans
+export function control(id, name) {
+  const key = `${id}:${name}`
+  return (fx.controls[key] ??= { down: 0, x: 0, y: 0 })
+}
+
+// Someone pressed a button or pushed a joystick on a machine
+export function press(id, name) {
+  const c = control(id, name)
+  const m = fx.machines[id]
+  if (name.startsWith('stick')) {
+    const a = Math.random() * Math.PI * 2
+    const x = Math.cos(a), y = Math.sin(a)
+    play('stick', id, 90)
+    if (calm) return
+    gsap.fromTo(c, { x, y }, { x: 0, y: 0, duration: 1.3, ease: 'elastic.out(1, 0.3)', overwrite: true })
+    // the face holds a look the way the stick went, then lets go
+    gsap.fromTo(m, { lookX: x * 0.9, lookY: y * 0.7 }, { lookX: 0, lookY: 0, duration: 1.5, ease: 'power3.in', overwrite: false })
+    return
+  }
+  play('press', `${id}:${name}`, 40)
+  gsap.fromTo(c, { down: 1 }, { down: 0, duration: calm ? 0.15 : 0.3, ease: 'power3.in', overwrite: true })
+  if (!calm) gsap.fromTo(m, { poke: 0.4 }, { poke: 0, duration: 0.8, ease: 'elastic.out(1, 0.35)', overwrite: false })
+}
+
 const drops = new Set() // tokens on their way
 
 // Drop everything queued by the previous phase, including tweens that have not started.
@@ -86,7 +116,7 @@ function clearQueue() {
   gsap.killTweensOf(fx.room, 'lamps')
   for (const id of IDS) {
     fx.machines[id].drop = -1
-    to(fx.machines[id], { hop: 0, coin: 0, poke: 0, duration: 0.2 })
+    to(fx.machines[id], { hop: 0, coin: 0, poke: 0, lookX: 0, lookY: 0, duration: 0.2 })
   }
 }
 

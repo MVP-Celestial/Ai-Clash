@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+﻿import { useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useCursor } from '@react-three/drei'
 import * as THREE from 'three'
@@ -8,11 +8,16 @@ import { createFace } from './face'
 import { Terminal } from './terminal'
 import { useFaces } from './useFaces'
 import { LIVE, bladeGeometry } from './geometry'
-import { calm, fx, poke } from './fx'
+import { calm, fx, poke, press } from './fx'
 import { Bake } from './Bake'
 import { KIT, steel } from './materials'
 import { useQuality } from './quality'
-import { Buttons, Coin, Holes, Print, Puck, Screen, Slab, Stick } from './parts'
+import { Buttons, Coin, Feet, Holes, Print, Puck, Screen, Slab, Stick } from './parts'
+import { Marquee, Trim } from './cabinet'
+
+const FLAT = [-Math.PI / 2, 0, 0]
+// every machine stands this high on rubber feet
+const LIFT = 0.05
 
 const { damp } = THREE.MathUtils
 
@@ -33,7 +38,7 @@ function Machine({ id, children, glow, hit }) {
     const b = body.current
     const lift = fx.hover === id ? 0.05 : 0
     b.userData.lift = damp(b.userData.lift ?? 0, lift, 9, dt)
-    b.position.y = m.hop + b.userData.lift + m.poke * 0.05
+    b.position.y = LIFT + m.hop + b.userData.lift + m.poke * 0.05
     b.rotation.z = m.happy * Math.sin(t * 4.4) * 0.025 + m.poke * 0.035
     b.rotation.x = damp(b.rotation.x, m.sad * 0.06 - m.think * 0.02, 4, dt)
     b.rotation.y = damp(b.rotation.y, fx.pointer.x * 0.07, 3, dt)
@@ -48,14 +53,20 @@ function Machine({ id, children, glow, hit }) {
       onClick={(e) => {
         e.stopPropagation()
         if (e.delta > 6) return
+        // the first real surface under the cursor, behind the invisible box that takes clicks
+        const part = e.intersections.find((i) => !i.object.userData.hitbox)?.object.userData.control
+        if (part) {
+          press(id, part)
+          return
+        }
         poke(id)
         const { answers, read } = useClash.getState()
         if (answers[id].text) read(id)
       }}
     >
-      <group ref={body}><Bake>{children}</Bake></group>
+      <group ref={body} position-y={LIFT}><Bake>{children}</Bake></group>
       {/* one simple box takes the clicks for the whole machine */}
-      <mesh position={[0, hit[1] / 2, 0]} visible={false}><boxGeometry args={hit} /></mesh>
+      <mesh position={[0, hit[1] / 2, 0]} visible={false} userData={{ hitbox: true }}><boxGeometry args={hit} /></mesh>
       <pointLight ref={spill} color={color} position={glow} distance={6} decay={2} />
     </group>
   )
@@ -86,10 +97,13 @@ function Gemini() {
   return (
     <Machine id={id} glow={[0, 3.3, 1.3]} hit={[3.3, 2.9, 1.5]}>
       <Puck size={[3.1, 0.46, 1.5]} r={0.42} bevel={0.1} material={body} position={[0, 0.24, 0.12]} />
+      <Trim id={id} w={3.09} h={1.49} r={0.415} rotation={FLAT} position={[0, 0.06, 0.12]} />
+      <Marquee id={id} w={1.3} h={0.36} position={[0, 2.575, -0.02]} />
       {[-1, 1].map((s) => (
         <group key={s}>
           <mesh geometry={neck} material={body} position={[s * 0.8, 0.6, -0.16]} castShadow />
           <Screen id={id} w={1.3} h={1.3} r={0.24} face={faces[s < 0 ? 0 : 1].material} position={[s * 0.8, 1.57, -0.16]} rotation={[0, -s * 0.09, 0]} />
+          <Trim id={id} w={1.555} h={1.555} r={0.367} position={[s * 0.8, 1.57, -0.16]} rotation={[0, -s * 0.09, 0]} />
           <group position={[s * 0.8, 2.3, -0.2]} rotation-z={-s * 0.16}>
             <mesh geometry={ear} material={steel} position-y={0.17} castShadow />
             <mesh geometry={earTip} material={knob} position-y={0.38} castShadow userData={LIVE} />
@@ -97,10 +111,11 @@ function Gemini() {
         </group>
       ))}
       <Stick id={id} position={[-0.86, 0.47, 0.52]} lag={7} />
-      <Stick id={id} position={[0.36, 0.47, 0.52]} lag={4} />
+      <Stick id={id} index={1} position={[0.36, 0.47, 0.52]} lag={4} />
       <Buttons id={id} at={TWIN_BUTTONS} />
       <Coin id={id} position={[0.08, 0.47, 0.54]} />
-      <Print id={id} height={0.27} position={[-0.83, 0.24, 0.876]} />
+      <Print id={id} height={0.27} position={[-0.8, 0.24, 0.876]} />
+      <Feet at={[[-1.15, 0.7], [1.15, 0.7], [-1.15, -0.46], [1.15, -0.46]]} from={-LIFT} to={0.03} />
       <Holes id={id} cols={11} rows={3} position={[0.78, 0.24, 0.874]} />
     </Machine>
   )
@@ -140,13 +155,17 @@ function Mistral() {
   return (
     <Machine id={id} glow={[0, 3.5, 1.5]} hit={[1.8, 3.7, 1.4]}>
       <Slab size={[1.66, 2.52, 0.92]} r={0.36} bevel={0.1} material={body} position={[0, 1.3, -0.14]} />
+      <Trim id={id} w={1.675} h={2.535} r={0.367} position={[0, 1.3, -0.14]} />
       <Screen id={id} w={1.3} h={1.456} r={0.23} rim={0.1} depth={0.3} bevel={0.06} face={faces[0].material} position={[0, 1.72, 0.2]} />
+      <Marquee id={id} w={1.4} h={0.34} depth={0.22} position={[0, 2.78, 0.2]} />
       {/* control shelf */}
       <Puck size={[1.66, 0.3, 1.0]} r={0.3} bevel={0.09} material={body} position={[0, 0.77, 0.46]} />
+      <Trim id={id} w={1.675} h={1.015} r={0.307} rotation={FLAT} position={[0, 0.77, 0.46]} />
       <Stick id={id} position={[-0.42, 0.925, 0.68]} />
       <Buttons id={id} at={SOLO_BUTTONS} />
       <Coin id={id} position={[-0.16, 0.92, 0.65]} />
       <Print id={id} height={0.27} position={[0, 0.4, 0.324]} />
+      <Feet at={[[-0.36, 0.14], [0.36, 0.14], [-0.36, -0.42], [0.36, -0.42]]} from={-LIFT} to={0.06} />
       {/* fan */}
       <group position={[0, 3.1, -0.14]}>
         <mesh geometry={ring} material={body} castShadow />
@@ -188,13 +207,17 @@ function Cohere() {
   return (
     <Machine id={id} glow={[0, 3.9, 1.4]} hit={[3.1, 3.2, 1.5]}>
       <Puck size={[1.9, 0.46, 1.5]} r={0.75} bevel={0.1} material={body} position={[0, 0.24, 0.12]} />
+      <Trim id={id} w={1.89} h={1.49} r={0.745} rotation={FLAT} position={[0, 0.06, 0.12]} />
       <mesh geometry={neck} material={body} position={[0, 0.66, -0.16]} scale={[1.2, 1.2, 1.2]} castShadow />
       <Screen id={id} w={1.78} h={1.78} r={0.89} rim={0.13} depth={0.6} face={faces[0].material} position={CENTRE} />
+      <Trim id={id} w={2.055} h={2.055} r={1.027} position={CENTRE} />
+      <Marquee id={id} w={1.2} h={0.34} position={[0, 3.12, 0.06]} />
       {PODS.map(({ at, r }, i) => <Pod key={i} at={at} r={r} face={faces[i + 1].material} />)}
       <Stick id={id} position={[-0.32, 0.47, 0.5]} />
       <Buttons id={id} at={ROUND_BUTTONS} />
       <Coin id={id} position={[-0.06, 0.47, 0.54]} />
       <Print id={id} height={0.27} position={[0, 0.24, 0.876]} />
+      <Feet at={[[-0.55, 0.47], [0.55, 0.47], [-0.55, -0.23], [0.55, -0.23]]} from={-LIFT} to={0.03} />
     </Machine>
   )
 }

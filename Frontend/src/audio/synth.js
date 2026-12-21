@@ -136,6 +136,20 @@ export function createSynth(ctx) {
         for (const [i, n] of ['c5', 'g5', 'd5', 'a5', 'e6'].entries()) tone(n, { after: i * 0.055, to: hz(n) * 1.3, length: 0.08, wave: 'sine', level: 0.17, pan: pan + (i - 2) * 0.12 })
       }
     },
+    // a push button: a short click with a note of its own, `which` is 'gemini:button2'
+    press(which) {
+      const [id, name] = which.split(':')
+      const { pan } = VOICES[id]
+      const i = Number(name.replace(/\D/g, '')) || 0
+      noise({ length: 0.025, from: 4200, to: 1800, level: 0.05, pan })
+      tone(['c6', 'e6', 'g6', 'b6'][i % 4], { after: 0.012, length: 0.06, wave: 'thin', level: 0.06, pan })
+    },
+    // a joystick knocked over: the clack of the switch, then the spring
+    stick(id) {
+      const { pan } = VOICES[id]
+      noise({ length: 0.04, from: 2400, to: 900, level: 0.06, pan })
+      tone('e4', { after: 0.03, to: 'b4', length: 0.12, wave: 'hollow', level: 0.045, pan, wobble: 14 })
+    },
     coin() {
       tone('b5', { length: 0.08, level: 0.13 })
       tone('e6', { after: 0.075, length: 0.42, level: 0.13 })

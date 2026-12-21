@@ -159,6 +159,14 @@ const fragmentShader = /* glsl */ `
     float snow = hash(floor(q * 50.0) + floor(uTime * 16.0));
     col += uColor * snow * (0.1 * uLost + 0.2 * uGlitch) * uPix;
 
+    // arcade: the finish of a tube monitor, fine scanlines and darker corners
+    vec2 v = p / uHalf;
+    // the line count follows the screen's size; lines fade out before they get fine enough to shimmer
+    float lines = vUv.y * uGrid * 9.0;
+    float scan = 1.0 - 0.16 * smoothstep(0.55, 0.25, fwidth(lines)) * (0.5 + 0.5 * sin(lines * 6.28318));
+    float vignette = 1.0 - 0.32 * pow(dot(v * v, vec2(0.5)), 1.5);
+    col *= mix(1.0, scan * vignette, uPix);
+
     col *= on * (0.3 + 0.7 * uPower) * inside;
     col += (1.0 - openY) * step(0.001, uPower) * on * 0.8;
     gl_FragColor = vec4(col, 1.0);

@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { IDS, MODELS } from '../app/models'
 import { useClash } from '../app/store'
 import { calm, directScene, fx, powerUp } from './fx'
+import { directAttract } from './attract'
 import { Machines } from './Machines'
 import { Backdrop } from './Backdrop'
 import { Judge } from './Judge'
@@ -219,7 +220,11 @@ export default function Stage({ onReady }) {
   const level = useQuality((s) => s.level)
   const lower = useQuality((s) => s.lower)
 
-  useEffect(() => directScene(), [])
+  useEffect(() => {
+    const stopScene = directScene()
+    const stopAttract = directAttract()
+    return () => { stopScene(); stopAttract() }
+  }, [])
   useEffect(() => {
     const move = (e) => {
       fx.pointer.x = (e.clientX / window.innerWidth) * 2 - 1
