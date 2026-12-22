@@ -7,7 +7,7 @@ import { useSwipe } from './useSwipe'
 import { useArcadeSound } from '../audio/useArcadeSound'
 import { Console } from '../ui/Console'
 import { Reader } from '../ui/Reader'
-import { SoundButton, ThemeSwitch } from '../ui/ThemeSwitch'
+import { SoundButton, ThemeSwitch, Wipe } from '../ui/ThemeSwitch'
 
 const Stage = lazy(() => import('../scene/Stage'))
 
@@ -64,6 +64,7 @@ export default function App() {
         <SoundButton />
         <ThemeSwitch />
       </div>
+      <Wipe />
       <main>
         <Console />
         <Reader />

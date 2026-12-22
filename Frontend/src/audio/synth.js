@@ -60,7 +60,7 @@ export function createSynth(ctx) {
 
   // effects sit in front, music behind them
   const EFFECTS = 1.8
-  const MUSIC = 0.4
+  const MUSIC = 1 // the loops further down are written about half as loud as the effects
   let mix = EFFECTS
 
   function out(at, length, loudness, pan) {
@@ -226,16 +226,23 @@ export function createSynth(ctx) {
 
   // ---------- loops, one sixteenth note at a time
 
-  // Kept sparse on purpose: the round can last a while, and the effects carry the action.
-  const CHORDS = [['a2', 'e4'], ['f2', 'c4'], ['c3', 'g4'], ['g2', 'd4']]
+  // Kept light on purpose: the round can last a while, and the effects carry the action.
+  // Everything sits above 200 Hz, since laptop and phone speakers drop the low end.
+  const CHORDS = [
+    { bass: 'a3', arp: ['a4', 'c5', 'e5', 'c5'] },
+    { bass: 'f3', arp: ['f4', 'a4', 'c5', 'a4'] },
+    { bass: 'c4', arp: ['c5', 'e5', 'g5', 'e5'] },
+    { bass: 'g3', arp: ['g4', 'b4', 'd5', 'b4'] },
+  ]
   const loops = {
     answering: {
       step: 60 / 104 / 4,
       play(i, after) {
-        const [bass, high] = CHORDS[Math.floor(i / 16) % 4]
+        const { bass, arp } = CHORDS[Math.floor(i / 16) % 4]
         const beat = i % 16
-        if (beat === 0 || beat === 6 || beat === 8) tone(bass, { after, length: 0.22, wave: 'triangle', level: beat ? 0.12 : 0.16 })
-        if (beat === 12) tone(high, { after, length: 0.3, wave: 'sine', level: 0.07 })
+        if (beat === 0 || beat === 6 || beat === 8) tone(bass, { after, length: 0.2, wave: 'triangle', level: beat ? 0.12 : 0.15 })
+        if (beat % 2 === 0) tone(arp[(beat / 2) % 4], { after, length: 0.09, wave: 'hollow', level: 0.035, pan: beat % 4 ? 0.25 : -0.25 })
+        if (beat === 4 || beat === 12) noise({ after, length: 0.03, from: 8000, level: 0.03, type: 'highpass' })
       },
     },
     // suspense: a heartbeat and a slow rising note
@@ -243,8 +250,11 @@ export function createSynth(ctx) {
       step: 0.16,
       play(i, after) {
         const beat = i % 8
-        if (beat === 0 || beat === 2) tone(85, { after, to: 42, length: 0.14, wave: 'sine', level: beat ? 0.16 : 0.24 })
-        if (beat === 4) tone(['a3', 'a#3', 'b3', 'c4', 'c#4', 'd4'][Math.floor(i / 8) % 6], { after, length: 0.5, wave: 'triangle', level: 0.06, wobble: 5 })
+        if (beat === 0 || beat === 2) {
+          tone(220, { after, to: 90, length: 0.12, wave: 'sine', level: beat ? 0.12 : 0.17 })
+          noise({ after, length: 0.025, from: 1400, to: 500, level: beat ? 0.03 : 0.045 })
+        }
+        if (beat === 4) tone(['a4', 'a#4', 'b4', 'c5', 'c#5', 'd5'][Math.floor(i / 8) % 6], { after, length: 0.5, wave: 'triangle', level: 0.08, wobble: 5 })
       },
     },
   }

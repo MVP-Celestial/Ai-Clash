@@ -9,6 +9,8 @@ export const black = new THREE.MeshPhysicalMaterial({ color: '#06070a', roughnes
 // the black frame around a screen, flat on purpose: a shiny one sparkles at its thin edge
 export const bezel = new THREE.MeshBasicMaterial({ color: '#050609' })
 export const steel = new THREE.MeshStandardMaterial({ color: '#d9dce2', roughness: 0.22, metalness: 1 })
+// the satin black plastic of a monitor's housing
+export const casing = new THREE.MeshStandardMaterial({ color: '#0c0d12', roughness: 0.38 })
 // the soft-touch feet a machine stands on
 export const rubber = new THREE.MeshStandardMaterial({ color: '#1a1b20', roughness: 0.9 })
 // how much the studio light streaks across the glass of the screens: none after dark
@@ -22,10 +24,20 @@ glass.onBeforeCompile = (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.directSpecular = vec3(0.0);')
 }
 
+// After dark the deck buttons take the four colours of a Super Nintendo pad
+const SNES = { red: '#ff3448', yellow: '#ffc21f', green: '#22d36b', blue: '#3f7bff' }
+const PADS = { gemini: ['red', 'yellow', 'green', 'blue'], mistral: ['blue', 'red', 'yellow', 'green'], cohere: ['red', 'blue'] }
+
 const tones = (id) => {
   const { body, dark, glow } = MODELS[id]
   const day = new THREE.Color(body)
   return {
+    // one cap and one lit ring per button, see Buttons in parts.jsx
+    pads: PADS[id].map((name) => ({
+      hue: new THREE.Color(SNES[name]),
+      cap: new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.15, emissive: SNES[name], emissiveIntensity: 0 }),
+      ring: new THREE.MeshBasicMaterial({ color: SNES[name] }),
+    })),
     day,
     night: new THREE.Color(dark),
     glow: new THREE.Color(glow),
@@ -103,6 +115,13 @@ export function paintSet(lead, amount, dt) {
     k.edge.color.copy(k.glow).multiplyScalar(night * (lit * 1.7 + m.coin * 1.6))
     k.print.color.copy(white).lerp(a.copy(k.glow).multiplyScalar(0.5 + lit * 0.7), night)
     k.plate.color.copy(k.body.color).multiplyScalar(0.74 - night * 0.2)
+    // in the studio the buttons stay the knob's pale colour; in the arcade each lights in its own
+    for (const pad of k.pads) {
+      pad.cap.color.copy(k.day).lerp(white, 0.82).lerp(b.copy(pad.hue).multiplyScalar(0.6), night)
+      pad.cap.emissiveIntensity = night * (lit * 0.9 + m.coin * 2.2)
+      pad.ring.visible = night > 0.02
+      pad.ring.color.copy(pad.hue).multiplyScalar(night * (lit * 1.5 + m.coin * 1.6))
+    }
   }
   sheen.value = 1 - THREE.MathUtils.smoothstep(night, 0.05, 0.5)
 }

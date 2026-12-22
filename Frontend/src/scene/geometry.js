@@ -109,3 +109,62 @@ export function outline(w, h, r, thick) {
   const points = roundedShape(w, h, r).getSpacedPoints(96).slice(0, -1).map((p) => new THREE.Vector3(p.x, p.y, 0))
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true, 'catmullrom', 0.3), 160, thick, 8, true)
 }
+
+// Wrap a part made flat in the XY plane round an upright cylinder of radius `R`, whose axis
+// stands `R` in front of the origin, as a curved monitor is. x becomes distance along the
+// curve and z the distance towards the viewer, so the edges come forward.
+export function bend(g, R) {
+  const p = g.attributes.position, n = g.attributes.normal
+  for (let i = 0; i < p.count; i++) {
+    const a = p.getX(i) / R, rho = R - p.getZ(i)
+    p.setXYZ(i, rho * Math.sin(a), p.getY(i), R - rho * Math.cos(a))
+    if (n) {
+      const nx = n.getX(i), nz = n.getZ(i)
+      n.setXYZ(i, nx * Math.cos(a) - nz * Math.sin(a), n.getY(i), nx * Math.sin(a) + nz * Math.cos(a))
+    }
+  }
+  p.needsUpdate = true
+  g.computeBoundingSphere()
+  return g
+}
+
+// A wide block, front face at z `z`, with every edge round: `r` rounds the edges seen from the
+// side, `rc` the corners seen from the front. Built in slices across its width, so it bends.
+export function curvedSlab(w, h, d, { R, r = 0.05, rc = 0.12, z = 0, slices = 96 }) {
+  const ring = roundedShape(d, h, r).getSpacedPoints(64).slice(0, -1)
+  const position = [], index = []
+  const half = h / 2
+  // slices crowd together at the ends, where the corners turn
+  const xs = Array.from({ length: slices + 1 }, (_, i) => (w / 2) * Math.sin((Math.PI / 2) * ((2 * i) / slices - 1)))
+  const squeeze = (x) => {
+    const dx = Math.abs(x) - (w / 2 - rc)
+    return dx > 0 ? (half - rc + Math.sqrt(Math.max(0, rc * rc - dx * dx))) / half : 1
+  }
+  for (const x of xs) {
+    const f = squeeze(x)
+    for (const p of ring) position.push(x, p.y * f, p.x - d / 2 + z)
+  }
+  const c = ring.length
+  for (let i = 0; i < slices; i++) {
+    for (let j = 0; j < c; j++) {
+      const a = i * c + j, b = i * c + ((j + 1) % c)
+      index.push(a, a + c, b, b, a + c, b + c)
+    }
+  }
+  // close each end with a fan
+  for (const [i, dir] of [[0, -1], [slices, 1]]) {
+    const centre = position.length / 3
+    const f = squeeze(xs[i])
+    position.push(xs[i], 0, z - d / 2)
+    for (const p of ring) position.push(xs[i], p.y * f, p.x - d / 2 + z)
+    for (let j = 0; j < c; j++) {
+      const a = centre + 1 + j, b = centre + 1 + ((j + 1) % c)
+      index.push(...(dir > 0 ? [centre, b, a] : [centre, a, b]))
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  return bend(g, R)
+}

@@ -46,6 +46,9 @@ export const useClash = create((set, get) => ({
         case 'start':
           set({ modelNames: event.models })
           break
+        case 'model': // its own model failed, so a free stand-in answers for it
+          set((s) => ({ modelNames: { ...s.modelNames, [event.id]: event.model } }))
+          break
         case 'token':
           patch(event.id, { status: 'writing', text: get().answers[event.id].text + event.text })
           break

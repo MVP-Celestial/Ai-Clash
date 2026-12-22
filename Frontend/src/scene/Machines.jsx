@@ -10,14 +10,18 @@ import { useFaces } from './useFaces'
 import { LIVE, bladeGeometry } from './geometry'
 import { calm, fx, poke, press } from './fx'
 import { Bake } from './Bake'
-import { KIT, steel } from './materials'
+import { KIT } from './materials'
 import { useQuality } from './quality'
-import { Buttons, Coin, Feet, Holes, Print, Puck, Screen, Slab, Stick } from './parts'
-import { Marquee, Trim } from './cabinet'
+import { Buttons, Coin, CurvedScreen, Dial, Feet, Holes, Keypad, Print, Puck, Screen, Slab, Stick } from './parts'
+import { Trim } from './cabinet'
+import { Bartop } from './Bartop'
+import { GamingRig } from './Rig'
 
 const FLAT = [-Math.PI / 2, 0, 0]
 // every machine stands this high on rubber feet
 const LIFT = 0.05
+const RIG_SCALE = 1.04 // Gemini's studio setup
+const RIG_SCALE_NARROW = 0.8 // on a phone, where one machine fills the screen and the setup is wide
 
 const { damp } = THREE.MathUtils
 
@@ -75,48 +79,63 @@ function Machine({ id, children, glow, hit }) {
 const useTerminal = (width, height, size) => useMemo(() => new Terminal(width, height, size), [width, height, size])
 
 const neck = new THREE.CylinderGeometry(0.15, 0.15, 0.4, 32)
-const ear = new THREE.CylinderGeometry(0.022, 0.022, 0.34, 12)
-const earTip = new THREE.SphereGeometry(0.075, 24, 18)
-const TWIN_BUTTONS = [[-0.42, 0.47, 0.62], [-0.2, 0.47, 0.5], [0.78, 0.47, 0.62], [1.0, 0.47, 0.5]]
+// four buttons in a diamond, as on a SNES pad, in the order of their colours: A, B, Y, X
+const DIAMOND = [[0.955, 0.47, 0.55], [0.8, 0.47, 0.705], [0.645, 0.47, 0.55], [0.8, 0.47, 0.395]]
+const MONITOR = { w: 2.9, h: 1.3, R: 3, corner: 0.06 }
+// half the picture's width in the face shader's units, where its height runs from -1 to 1
+const WIDE = MONITOR.w / MONITOR.h
 
-// Two screens that share one mind
+// A face on a curved gaming monitor
 function Gemini() {
   const id = 'gemini'
   const { glow } = MODELS[id]
-  const terminal = useTerminal(620, 620, 45)
-  const faces = useMemo(() => {
-    const common = { style: 0, grid: 13, half: [1, 1], corner: 0.36, color: glow, seam: 1.24, gap: 0.36, eye: [0.13, 0.25, 1], mouth: 0.2, smile: 0.55 }
-    return [
-      { material: createFace({ ...common, side: -1, text: terminal, textRect: [0.1, 0.09, 0.81, 0.82], faceB: [0, 0, 0] }) },
-      { material: createFace({ ...common, side: 1, invert: 1, faceB: [0, 0, 1] }), lag: 2.5 },
-    ]
-  }, [glow, terminal])
+  // the answer types out on the left two thirds while the face waits small on the right
+  const terminal = useTerminal(1160, 620, 45)
+  const faces = useMemo(() => [{
+    material: createFace({
+      style: 0, grid: 13, half: [WIDE, 1], corner: (MONITOR.corner * 2) / MONITOR.h, color: glow, text: terminal,
+      gap: 0.36, eye: [0.13, 0.25, 1], mouth: 0.2, smile: 0.55,
+      faceA: [0, 0, 1.1], faceB: [WIDE * 0.7, 0, 0.55], textRect: [0.05, 0.1, 0.66, 0.8],
+    }),
+  }], [glow, terminal])
   useFaces(id, faces, terminal)
-  const { body, knob } = KIT[id]
+  const { body } = KIT[id]
+  const studio = useRef()
+  const arcade = useRef()
+  const rig = useThree((s) => (s.size.width / s.size.height < 0.95 ? RIG_SCALE_NARROW : RIG_SCALE))
+  useFrame(() => {
+    // as the lights go down the gaming setup folds away and the arcade machine rises
+    const n = fx.room.night
+    const dark = n >= 0.5
+    show(studio.current, calm ? Number(!dark) : 1 - THREE.MathUtils.smoothstep(n, 0.3, 0.5), !dark)
+    show(arcade.current, calm ? Number(dark) : THREE.MathUtils.smoothstep(n, 0.5, 0.7), dark)
+  })
 
   return (
     <Machine id={id} glow={[0, 3.3, 1.3]} hit={[3.3, 2.9, 1.5]}>
-      <Puck size={[3.1, 0.46, 1.5]} r={0.42} bevel={0.1} material={body} position={[0, 0.24, 0.12]} />
-      <Trim id={id} w={3.09} h={1.49} r={0.415} rotation={FLAT} position={[0, 0.06, 0.12]} />
-      <Marquee id={id} w={1.3} h={0.36} position={[0, 2.575, -0.02]} />
-      {[-1, 1].map((s) => (
-        <group key={s}>
-          <mesh geometry={neck} material={body} position={[s * 0.8, 0.6, -0.16]} castShadow />
-          <Screen id={id} w={1.3} h={1.3} r={0.24} face={faces[s < 0 ? 0 : 1].material} position={[s * 0.8, 1.57, -0.16]} rotation={[0, -s * 0.09, 0]} />
-          <Trim id={id} w={1.555} h={1.555} r={0.367} position={[s * 0.8, 1.57, -0.16]} rotation={[0, -s * 0.09, 0]} />
-          <group position={[s * 0.8, 2.3, -0.2]} rotation-z={-s * 0.16}>
-            <mesh geometry={ear} material={steel} position-y={0.17} castShadow />
-            <mesh geometry={earTip} material={knob} position-y={0.38} castShadow userData={LIVE} />
-          </group>
+      <group ref={studio} userData={LIVE}>
+        {/* scaled up from its foot so it stands as large as the other two machines */}
+        <group scale={rig} position={[0.08, -LIFT * (1 - rig), 0]}>
+          <GamingRig face={faces[0].material} />
         </group>
-      ))}
-      <Stick id={id} position={[-0.86, 0.47, 0.52]} lag={7} />
-      <Stick id={id} index={1} position={[0.36, 0.47, 0.52]} lag={4} />
-      <Buttons id={id} at={TWIN_BUTTONS} />
-      <Coin id={id} position={[0.08, 0.47, 0.54]} />
-      <Print id={id} height={0.27} position={[-0.8, 0.24, 0.876]} />
-      <Feet at={[[-1.15, 0.7], [1.15, 0.7], [-1.15, -0.46], [1.15, -0.46]]} from={-LIFT} to={0.03} />
-      <Holes id={id} cols={11} rows={3} position={[0.78, 0.24, 0.874]} />
+      </group>
+      <group ref={arcade} userData={LIVE} visible={false}>
+        {/* the base: only the arcade machine has one */}
+        <Puck size={[3.1, 0.46, 1.5]} r={0.42} bevel={0.1} material={body} position={[0, 0.24, 0.12]} />
+        <Trim id={id} w={3.09} h={1.49} r={0.415} rotation={FLAT} position={[0, 0.06, 0.12]} />
+        <Print id={id} height={0.27} position={[-0.8, 0.24, 0.876]} />
+        <Feet at={[[-1.15, 0.7], [1.15, 0.7], [-1.15, -0.46], [1.15, -0.46]]} from={-LIFT} to={0.03} />
+        <Holes id={id} cols={11} rows={3} position={[0.78, 0.24, 0.874]} />
+        <group position={[0, 1.57, -0.09]}>
+          <CurvedScreen id={id} {...MONITOR} face={faces[0].material} />
+        </group>
+        {/* the stand, rising from the deck behind the middle of the screen */}
+        <Slab size={[0.34, 1.05, 0.1]} r={0.06} bevel={0.03} material={body} position={[0, 0.99, -0.45]} />
+        <Puck size={[0.92, 0.05, 0.4]} r={0.18} bevel={0.02} material={body} position={[0, 0.49, -0.4]} />
+        <Stick id={id} position={[-0.8, 0.47, 0.55]} lag={5} />
+        <Buttons id={id} at={DIAMOND} />
+        <Coin id={id} position={[0.08, 0.47, 0.54]} />
+      </group>
     </Machine>
   )
 }
@@ -124,9 +143,32 @@ function Gemini() {
 const blade = bladeGeometry(0.4, 0.3, 0.16)
 const hub = new THREE.SphereGeometry(0.105, 32, 24).scale(1, 1, 0.7)
 const ring = new THREE.TorusGeometry(0.52, 0.07, 20, 72)
-const SOLO_BUTTONS = [[0.06, 0.925, 0.74], [0.28, 0.925, 0.66], [0.5, 0.925, 0.74]]
+const SOLO_KEYS = [[0.08, 0.925, 0.7], [0.28, 0.925, 0.7], [0.48, 0.925, 0.7]]
+// Where the face and the typed answer sit on each screen: the studio tower's upright one,
+// the arcade cabinet's wide one. Both keep the text the same shape, so one terminal serves.
+const TOWER_FACE = { half: [1, 1.12], corner: 0.34, faceA: [0, 0.04, 1.05], faceB: [0, 0.72, 0.42], textRect: [0.1, 0.2, 0.8, 0.46] }
+const CABINET_FACE = { half: [1.16 / 0.88, 1], corner: 0.1, faceA: [0, 0, 1.05], faceB: [0, 0.66, 0.36], textRect: [0.176, 0.1, 0.648, 0.55] }
 
-// A tower that thinks with a fan
+function fit(material, { half, corner, faceA, faceB, textRect }) {
+  const u = material.uniforms
+  u.uHalf.value.set(...half)
+  u.uCorner.value = corner
+  u.uFaceA.value.set(...faceA)
+  u.uFaceB.value.set(...faceB)
+  u.uTextRect.value.set(...textRect)
+}
+
+// Shown or folded away. A folded machine also leaves layer 0, so clicks pass through it.
+function show(group, amount, active) {
+  group.visible = amount > 0.001
+  group.scale.y = Math.max(amount, 0.001)
+  if (group.userData.active !== active) {
+    group.userData.active = active
+    group.traverse((o) => o.layers.set(active ? 0 : 3))
+  }
+}
+
+// A tower that thinks with a fan. In the arcade it gives way to a bartop cabinet, see Bartop.jsx.
 function Mistral() {
   const id = 'mistral'
   const { glow } = MODELS[id]
@@ -134,9 +176,8 @@ function Mistral() {
   const faces = useMemo(
     () => [{
       material: createFace({
-        style: 1, grid: 14, half: [1, 1.12], corner: 0.34, color: glow, text: terminal,
+        ...TOWER_FACE, style: 1, grid: 14, color: glow, text: terminal,
         eye: [0.19, 0.17, 0.9], gap: 0.4, slope: 0.16, lid: 0.1, mouth: 0.22, smile: 0.4,
-        faceA: [0, 0.04, 1.05], faceB: [0, 0.72, 0.42], textRect: [0.1, 0.2, 0.8, 0.46],
       }),
     }],
     [glow, terminal],
@@ -145,36 +186,51 @@ function Mistral() {
   const { body, knob, blade: fin } = KIT[id]
   const rotor = useRef()
   const spin = useRef(1)
+  const tower = useRef()
+  const cabinet = useRef()
+  const wide = useRef(null)
   useFrame((_, delta) => {
     const m = fx.machines[id]
     const speed = calm ? 0 : m.power * (0.9 + m.think * 20 + m.talk * 8 + m.happy * 14) * (1 - m.sad * 0.9) * (1 - m.lost)
     spin.current = damp(spin.current, speed, 1.8, delta)
     rotor.current.rotation.z -= spin.current * Math.min(delta, 0.05)
+    // as the lights go down the tower folds into the floor and the cabinet rises out of it
+    const n = fx.room.night
+    const arcade = n >= 0.5
+    show(tower.current, calm ? Number(!arcade) : 1 - THREE.MathUtils.smoothstep(n, 0.3, 0.5), !arcade)
+    show(cabinet.current, calm ? Number(arcade) : THREE.MathUtils.smoothstep(n, 0.5, 0.7), arcade)
+    if (wide.current !== arcade) {
+      wide.current = arcade
+      fit(faces[0].material, arcade ? CABINET_FACE : TOWER_FACE)
+    }
   })
 
   return (
-    <Machine id={id} glow={[0, 3.5, 1.5]} hit={[1.8, 3.7, 1.4]}>
-      <Slab size={[1.66, 2.52, 0.92]} r={0.36} bevel={0.1} material={body} position={[0, 1.3, -0.14]} />
-      <Trim id={id} w={1.675} h={2.535} r={0.367} position={[0, 1.3, -0.14]} />
-      <Screen id={id} w={1.3} h={1.456} r={0.23} rim={0.1} depth={0.3} bevel={0.06} face={faces[0].material} position={[0, 1.72, 0.2]} />
-      <Marquee id={id} w={1.4} h={0.34} depth={0.22} position={[0, 2.78, 0.2]} />
-      {/* control shelf */}
-      <Puck size={[1.66, 0.3, 1.0]} r={0.3} bevel={0.09} material={body} position={[0, 0.77, 0.46]} />
-      <Trim id={id} w={1.675} h={1.015} r={0.307} rotation={FLAT} position={[0, 0.77, 0.46]} />
-      <Stick id={id} position={[-0.42, 0.925, 0.68]} />
-      <Buttons id={id} at={SOLO_BUTTONS} />
-      <Coin id={id} position={[-0.16, 0.92, 0.65]} />
-      <Print id={id} height={0.27} position={[0, 0.4, 0.324]} />
-      <Feet at={[[-0.36, 0.14], [0.36, 0.14], [-0.36, -0.42], [0.36, -0.42]]} from={-LIFT} to={0.06} />
-      {/* fan */}
-      <group position={[0, 3.1, -0.14]}>
-        <mesh geometry={ring} material={body} castShadow />
-        <mesh position-y={-0.55} material={body} castShadow><cylinderGeometry args={[0.16, 0.2, 0.14, 32]} /></mesh>
-        <mesh rotation-z={0} position-z={-0.08} material={body}><boxGeometry args={[0.05, 1.02, 0.03]} /></mesh>
-        <group ref={rotor} userData={LIVE}>
-          {Array.from({ length: 5 }, (_, i) => <mesh key={i} geometry={blade} material={fin} rotation-z={(i / 5) * Math.PI * 2} castShadow />)}
-          <mesh geometry={hub} material={knob} position-z={0.03} />
+    <Machine id={id} glow={[0, 3.5, 1.5]} hit={[1.8, 3.7, 1.5]}>
+      <group ref={tower} userData={LIVE}>
+        <Slab size={[1.66, 2.52, 0.92]} r={0.36} bevel={0.1} material={body} position={[0, 1.3, -0.14]} />
+        <Trim id={id} w={1.675} h={2.535} r={0.367} position={[0, 1.3, -0.14]} />
+        <Screen id={id} w={1.3} h={1.456} r={0.23} rim={0.1} depth={0.3} bevel={0.06} face={faces[0].material} position={[0, 1.72, 0.2]} />
+        {/* control shelf */}
+        <Puck size={[1.66, 0.3, 1.0]} r={0.3} bevel={0.09} material={body} position={[0, 0.77, 0.46]} />
+        <Trim id={id} w={1.675} h={1.015} r={0.307} rotation={FLAT} position={[0, 0.77, 0.46]} />
+        <Dial id={id} position={[-0.42, 0.925, 0.68]} />
+        <Keypad id={id} at={SOLO_KEYS} />
+        <Print id={id} height={0.27} position={[0, 0.4, 0.324]} />
+        <Feet at={[[-0.36, 0.14], [0.36, 0.14], [-0.36, -0.42], [0.36, -0.42]]} from={-LIFT} to={0.06} />
+        {/* fan */}
+        <group position={[0, 3.1, -0.14]}>
+          <mesh geometry={ring} material={body} castShadow />
+          <mesh position-y={-0.55} material={body} castShadow><cylinderGeometry args={[0.16, 0.2, 0.14, 32]} /></mesh>
+          <mesh rotation-z={0} position-z={-0.08} material={body}><boxGeometry args={[0.05, 1.02, 0.03]} /></mesh>
+          <group ref={rotor}>
+            {Array.from({ length: 5 }, (_, i) => <mesh key={i} geometry={blade} material={fin} rotation-z={(i / 5) * Math.PI * 2} castShadow />)}
+            <mesh geometry={hub} material={knob} position-z={0.03} />
+          </group>
         </group>
+      </group>
+      <group ref={cabinet} userData={LIVE} visible={false}>
+        <Bartop id={id} face={faces[0].material} />
       </group>
     </Machine>
   )
@@ -188,6 +244,7 @@ const PODS = [
 ]
 const CENTRE = [0, 1.9, -0.06]
 const ROUND_BUTTONS = [[0.2, 0.475, 0.62], [0.43, 0.475, 0.5]]
+const ROUND_KEYS = [[0.19, 0.475, 0.55], [0.4, 0.475, 0.55]]
 
 // One big eye-filled face with small ones around it
 function Cohere() {
@@ -203,6 +260,13 @@ function Cohere() {
   }, [glow, terminal])
   useFaces(id, faces, terminal)
   const { body } = KIT[id]
+  const studio = useRef()
+  const arcade = useRef()
+  useFrame(() => {
+    const dark = fx.room.night >= 0.5
+    show(studio.current, Number(!dark), !dark)
+    show(arcade.current, Number(dark), dark)
+  })
 
   return (
     <Machine id={id} glow={[0, 3.9, 1.4]} hit={[3.1, 3.2, 1.5]}>
@@ -211,11 +275,17 @@ function Cohere() {
       <mesh geometry={neck} material={body} position={[0, 0.66, -0.16]} scale={[1.2, 1.2, 1.2]} castShadow />
       <Screen id={id} w={1.78} h={1.78} r={0.89} rim={0.13} depth={0.6} face={faces[0].material} position={CENTRE} />
       <Trim id={id} w={2.055} h={2.055} r={1.027} position={CENTRE} />
-      <Marquee id={id} w={1.2} h={0.34} position={[0, 3.12, 0.06]} />
       {PODS.map(({ at, r }, i) => <Pod key={i} at={at} r={r} face={faces[i + 1].material} />)}
-      <Stick id={id} position={[-0.32, 0.47, 0.5]} />
-      <Buttons id={id} at={ROUND_BUTTONS} />
-      <Coin id={id} position={[-0.06, 0.47, 0.54]} />
+      {/* a dial and keys in the studio, the stick and buttons in the arcade */}
+      <group ref={studio} userData={LIVE}>
+        <Dial id={id} position={[-0.32, 0.47, 0.5]} />
+        <Keypad id={id} at={ROUND_KEYS} />
+      </group>
+      <group ref={arcade} userData={LIVE} visible={false}>
+        <Stick id={id} position={[-0.32, 0.47, 0.5]} />
+        <Buttons id={id} at={ROUND_BUTTONS} />
+        <Coin id={id} position={[-0.06, 0.47, 0.54]} />
+      </group>
       <Print id={id} height={0.27} position={[0, 0.24, 0.876]} />
       <Feet at={[[-0.55, 0.47], [0.55, 0.47], [-0.55, -0.23], [0.55, -0.23]]} from={-LIFT} to={0.03} />
     </Machine>

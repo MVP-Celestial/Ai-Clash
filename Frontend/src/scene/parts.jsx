@@ -3,8 +3,8 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { MODELS } from '../app/models'
 import { calm, control, fx } from './fx'
-import { LIVE, dotGrid, outline, pane, slab, tokenGeometry } from './geometry'
-import { KIT, bezel, black, glass, rubber, sheen, steel } from './materials'
+import { LIVE, bend, curvedSlab, dotGrid, outline, pane, slab, tokenGeometry } from './geometry'
+import { KIT, bezel, black, casing, glass, rubber, sheen, steel } from './materials'
 
 function useGeometry(make, deps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -42,6 +42,32 @@ export function Screen({ id, w, h, r, face, rim = 0.12, depth = 0.6, bevel = 0.0
         <mesh geometry={cover} material={glass} position-z={front + 0.034} renderOrder={2} />
         <mesh geometry={cover} material={streak} position-z={front + 0.035} renderOrder={3} />
       </group>
+    </group>
+  )
+}
+
+// A wide curved monitor with a face on it.
+// `corner` rounds the picture's outer corners, in metres.
+export function CurvedScreen({ id, w, h, R, face, rim = 0.08, depth = 0.3, corner = 0.06, ...props }) {
+  const g = useMemo(() => {
+    const on = (geometry, z) => bend(geometry.translate(0, 0, z), R)
+    return {
+      shell: curvedSlab(w + rim * 2, h + rim * 2, depth, { R, r: 0.08, rc: corner + rim }),
+      frame: curvedSlab(w + 0.05, h + 0.05, 0.03, { R, r: 0.012, rc: corner + 0.025, z: 0.03 }),
+      line: on(outline(w + 0.035, h + 0.035, corner + 0.017, 0.011), 0.032),
+      picture: on(new THREE.PlaneGeometry(w, h, 80, 1), 0.034),
+      cover: on(new THREE.PlaneGeometry(w, h, 80, 1), 0.04),
+    }
+  }, [w, h, R, rim, depth, corner])
+  useEffect(() => () => [g.shell, g.frame, g.line, g.picture, g.cover].forEach((x) => x.dispose()), [g])
+  const { edge } = KIT[id]
+  return (
+    <group {...props}>
+      <mesh geometry={g.shell} material={casing} castShadow receiveShadow />
+      <mesh geometry={g.frame} material={bezel} />
+      <mesh geometry={g.line} material={edge} />
+      <mesh geometry={g.picture} material={face} />
+      <mesh geometry={g.cover} material={glass} renderOrder={2} />
     </group>
   )
 }
@@ -168,10 +194,63 @@ export function Buttons({ id, at }) {
   })
   return at.map((p, i) => (
     <group key={i}>
-      <mesh ref={(el) => { refs.current[i] = el }} position={p} geometry={cap} material={KIT[id].knob} userData={{ live: true, control: `button${i}` }} castShadow />
-      <mesh geometry={buttonRing} material={KIT[id].edge} position={[p[0], p[1] + 0.002, p[2]]} />
+      <mesh ref={(el) => { refs.current[i] = el }} position={p} geometry={cap} material={KIT[id].pads[i].cap} userData={{ live: true, control: `button${i}` }} castShadow />
+      <mesh geometry={buttonRing} material={KIT[id].pads[i].ring} position={[p[0], p[1] + 0.002, p[2]]} />
     </group>
   ))
+}
+
+// Studio controls, in place of the arcade stick and buttons: a low keypad of flat keys on a dark
+// plate, and a dial with a mark in the machine's colour. The keys are clickable like the buttons and tap through while the machine
+// works; the dial turns a little as it thinks.
+const KEY = 0.15
+const keycap = new THREE.MeshStandardMaterial({ color: '#eceef2', roughness: 0.45 })
+const dialBody = new THREE.CylinderGeometry(0.1, 0.105, 0.1, 40)
+const dialTop = new THREE.CylinderGeometry(0.085, 0.085, 0.012, 40)
+const dialMark = new THREE.BoxGeometry(0.014, 0.006, 0.06)
+
+export function Keypad({ id, at }) {
+  const refs = useRef([])
+  const x = at.map((p) => p[0])
+  const [y, z] = [at[0][1], at.reduce((sum, p) => sum + p[2], 0) / at.length]
+  useFrame(({ clock }) => {
+    const m = fx.machines[id]
+    const busy = !calm && m.think + m.talk > 0.2
+    const down = Math.floor(clock.elapsedTime * 7) % at.length
+    refs.current.forEach((k, i) => {
+      if (k) k.position.y = (busy && i === down ? -0.012 : 0) - 0.014 * control(id, `button${i}`).down
+    })
+  })
+  return (
+    <group>
+      <Puck size={[Math.max(...x) - Math.min(...x) + KEY + 0.08, 0.03, KEY + 0.08]} r={0.05} bevel={0.01} material={casing} position={[(Math.max(...x) + Math.min(...x)) / 2, y + 0.015, z]} />
+      {at.map((p, i) => (
+        <group key={i} position={[p[0], y + 0.03, z]}>
+          <group ref={(el) => { refs.current[i] = el }}>
+            <Puck size={[KEY, 0.036, KEY]} r={0.03} bevel={0.01} material={keycap} position-y={0.018} userData={{ live: true, control: `button${i}` }} />
+          </group>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+export function Dial({ id, position }) {
+  const knob = useRef()
+  useFrame((_, delta) => {
+    if (calm) return
+    const m = fx.machines[id]
+    knob.current.rotation.y -= Math.min(delta, 0.05) * (0.15 + m.think * 1.6)
+  })
+  return (
+    <group position={position}>
+      <mesh geometry={dialBody} material={casing} position-y={0.05} castShadow />
+      <group ref={knob} position-y={0.1}>
+        <mesh geometry={dialTop} material={steel} position-y={0.006} />
+        <mesh geometry={dialMark} material={KIT[id].body} position={[0, 0.014, 0.045]} />
+      </group>
+    </group>
+  )
 }
 
 const TOKEN = 0.19

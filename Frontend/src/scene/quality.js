@@ -4,9 +4,10 @@ import { create } from 'zustand'
 // 3 = full effects ... 1 = light, 0 = lowest (no floor reflection, no shadows).
 // Starts from a guess about the graphics chip, then steps down if the frame rate stays low.
 
-// How many pixels each level may draw per frame. A phone screen is small, so the same
-// budget gives it a sharp picture where a large monitor gets a softer one.
-const BUDGET = [0.5e6, 0.75e6, 1.4e6, 2.6e6]
+// The most pixels each level may draw per frame. Every level covers a 1080p screen at its
+// full resolution, so the picture stays sharp and a slow chip loses effects, not detail.
+// Only screens denser than that are drawn a little softer on the lower levels.
+const BUDGET = [2.2e6, 2.2e6, 3.7e6, 8.3e6]
 
 export function useDpr() {
   const level = useQuality((s) => s.level)
@@ -16,7 +17,9 @@ export function useDpr() {
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
   }, [])
-  return Math.max(0.75, Math.min(window.devicePixelRatio, 2, Math.sqrt(BUDGET[level] / area)))
+  const screen = Math.min(window.devicePixelRatio, 2)
+  // never below one pixel per CSS pixel, which is what reads as blur
+  return Math.max(Math.min(screen, 1), Math.min(screen, Math.sqrt(BUDGET[level] / area)))
 }
 
 function guess() {

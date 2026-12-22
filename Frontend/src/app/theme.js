@@ -21,15 +21,22 @@ function apply(theme) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEMES[theme].bar)
 }
 
-// The 3D set follows this in scene/fx.js and dims or raises its lights
+// The 3D set follows this in scene/fx.js and dims or raises its lights.
+// A switch has two steps, so it happens behind the pixel wipe (ui/ThemeSwitch.jsx):
+// request() starts covering the screen, choose() swaps the theme once it is covered.
 export const useTheme = create((set, get) => ({
   theme: saved(),
+  next: null,
+  request: (next) => {
+    if (next !== get().theme && !get().next) set({ next })
+  },
   choose: (theme) => {
     if (theme === get().theme) return
     apply(theme)
     try { localStorage.setItem(KEY, theme) } catch { /* private mode: the choice lasts until reload */ }
     set({ theme })
   },
+  settle: () => set({ next: null }),
 }))
 
 apply(useTheme.getState().theme)

@@ -281,3 +281,7 @@ button:disabled { cursor: default; }
   :root { --turn: 0ms; }
   .reader, .curtain { animation: none; transition: none; }
 }
+
+/* each canvas pixel is one block of the theme transition */
+.wipe { position: fixed; inset: 0; z-index: 6; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.wipe[data-on="true"] { pointer-events: auto; }
