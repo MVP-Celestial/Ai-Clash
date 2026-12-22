@@ -26,7 +26,7 @@ glass.onBeforeCompile = (shader) => {
 
 // After dark the deck buttons take the four colours of a Super Nintendo pad
 const SNES = { red: '#ff3448', yellow: '#ffc21f', green: '#22d36b', blue: '#3f7bff' }
-const PADS = { gemini: ['red', 'yellow', 'green', 'blue'], mistral: ['blue', 'red', 'yellow', 'green'], cohere: ['red', 'blue'] }
+const PADS = { aya: ['red', 'yellow', 'green', 'blue'], qwen: ['blue', 'red', 'yellow', 'green'], cohere: ['red', 'blue'] }
 
 const tones = (id) => {
   const { body, dark, glow } = MODELS[id]
