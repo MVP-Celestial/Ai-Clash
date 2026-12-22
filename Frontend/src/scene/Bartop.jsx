@@ -52,9 +52,9 @@ const BUTTONS = [[-0.02, 0, 0.08], [0.2, 0, 0.16], [0.24, 0, -0.12], [0.46, 0, -
 const ARROWS = [0, 1, 2, 3].map((i) => (i * Math.PI) / 2)
 
 const STICKERS = [
-  { kind: 'gemini', at: [0.02, 2.42], size: 0.36 },
+  { kind: 'aya', at: [0.02, 2.42], size: 0.36 },
   { kind: 'cohere', at: [-0.22, 1.86], size: 0.36 },
-  { kind: 'mistral', at: [-0.36, 1.3], size: 0.34 },
+  { kind: 'qwen', at: [-0.36, 1.3], size: 0.34 },
   { kind: 'star', at: [0.28, 0.32], size: 0.3 },
 ]
 

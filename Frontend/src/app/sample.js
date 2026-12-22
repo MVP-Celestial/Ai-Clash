@@ -2,7 +2,7 @@
 export const SAMPLE = {
   question: 'Write a function that checks if a word is a palindrome.',
   answers: {
-    gemini: {
+    aya: {
       delay: 1500,
       pace: 62,
       text: `A palindrome reads the same in both directions. There are two ways to look at this.
@@ -30,7 +30,7 @@ function isPalindrome(word) {
 
 Use the first for everyday code and the second for very long strings. Neither ignores spaces or punctuation, so clean the text first if you want to check whole phrases.`,
     },
-    mistral: {
+    qwen: {
       delay: 900,
       pace: 34,
       text: `Reverse it and compare:
@@ -76,12 +76,12 @@ It runs in linear time.`,
     },
   },
   scores: {
-    gemini: {
+    aya: {
       score: 8.6,
       reasoning:
         'Two correct versions with a clear note on when to use each. It points out the punctuation limit but leaves fixing it to the reader.',
     },
-    mistral: {
+    qwen: {
       score: 6.2,
       reasoning:
         'Correct for lowercase words and very quick to read. It treats “Level” as not a palindrome and never mentions that limit.',

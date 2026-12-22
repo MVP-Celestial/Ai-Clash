@@ -1,14 +1,14 @@
 import { MODELS } from '../app/models'
 
-// Printed art for Mistral's bartop cabinet, all drawn in code from the contestants themselves.
+// Printed art for Qwen's bartop cabinet, all drawn in code from the contestants themselves.
 
 const SNES = { red: '#ff3448', yellow: '#ffc21f', green: '#22d36b', blue: '#3f7bff' }
 
 // Pixel stickers of the three machines, and a star.
 // K housing black, D screen, W white, Y yellow, B the machine's own plastic.
 export const STICKERS = {
-  gemini: {
-    ink: { B: MODELS.gemini.body },
+  aya: {
+    ink: { B: MODELS.aya.body },
     rows: [
       'KKKKKKKKKKKKK',
       'KDDDDDDDDDDDK',
@@ -21,8 +21,8 @@ export const STICKERS = {
       '..BBBBBBBBB..',
     ],
   },
-  mistral: {
-    ink: { B: MODELS.mistral.body },
+  qwen: {
+    ink: { B: MODELS.qwen.body },
     rows: [
       'BBBBBBBBBBB',
       'BYYYYYYYYYB',
@@ -91,13 +91,13 @@ export function drawSticker(canvas, kind, px = 16) {
   return canvas.width / canvas.height
 }
 
-// The lit sign on top: a dark panel with a thin double frame, Mistral's face in a soft glow,
+// The lit sign on top: a dark panel with a thin double frame, Qwen's face in a soft glow,
 // a fine rule leading to it from each side, and the four button colours as a quiet signature
 export function drawMarquee(canvas) {
   const x = canvas.getContext('2d')
   const { width: w, height: h } = canvas
   const cx = w / 2, cy = h * 0.47
-  const glow = MODELS.mistral.glow
+  const glow = MODELS.qwen.glow
 
   const ground = x.createLinearGradient(0, 0, 0, h)
   ground.addColorStop(0, '#1c100c')

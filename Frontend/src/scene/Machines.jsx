@@ -20,7 +20,7 @@ import { GamingRig } from './Rig'
 const FLAT = [-Math.PI / 2, 0, 0]
 // every machine stands this high on rubber feet
 const LIFT = 0.05
-const RIG_SCALE = 1.04 // Gemini's studio setup
+const RIG_SCALE = 1.04 // Aya's studio setup
 const RIG_SCALE_NARROW = 0.8 // on a phone, where one machine fills the screen and the setup is wide
 
 const { damp } = THREE.MathUtils
@@ -86,8 +86,8 @@ const MONITOR = { w: 2.9, h: 1.3, R: 3, corner: 0.06 }
 const WIDE = MONITOR.w / MONITOR.h
 
 // A face on a curved gaming monitor
-function Gemini() {
-  const id = 'gemini'
+function Aya() {
+  const id = 'aya'
   const { glow } = MODELS[id]
   // the answer types out on the left two thirds while the face waits small on the right
   const terminal = useTerminal(1160, 620, 45)
@@ -169,8 +169,8 @@ function show(group, amount, active) {
 }
 
 // A tower that thinks with a fan. In the arcade it gives way to a bartop cabinet, see Bartop.jsx.
-function Mistral() {
-  const id = 'mistral'
+function Qwen() {
+  const id = 'qwen'
   const { glow } = MODELS[id]
   const terminal = useTerminal(600, 386, 44)
   const faces = useMemo(
@@ -318,8 +318,8 @@ export function Machines() {
   const focus = useClash((s) => s.focus)
   return (
     <>
-      <group visible={!narrow || focus === 0}><Gemini /></group>
-      <group visible={!narrow || focus === 1}><Mistral /></group>
+      <group visible={!narrow || focus === 0}><Aya /></group>
+      <group visible={!narrow || focus === 1}><Qwen /></group>
       <group visible={!narrow || focus === 2}><Cohere /></group>
     </>
   )

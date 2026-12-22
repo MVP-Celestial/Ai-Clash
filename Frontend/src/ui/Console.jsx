@@ -86,6 +86,7 @@ export function Console() {
   const samples = (
     <p className="aside">
       <button type="button" onClick={() => ask(SAMPLE.question, { sample: true })}>Play a sample round</button>
+      <a href="/credits.html">Credits</a>
     </p>
   )
 

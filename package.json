@@ -1,0 +1,9 @@
+{
+  "name": "ai-clash-site",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "npm ci --include=dev --prefix Frontend && npm run build --prefix Frontend && npm ci --include=dev --prefix Backend && npm run build --prefix Backend",
+    "start": "npm start --prefix Backend"
+  }
+}

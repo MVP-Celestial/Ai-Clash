@@ -49,7 +49,7 @@ export function Judge() {
 
     // the light show follows `looking` too
     const list = IDS.filter((id) => answers[id].text && answers[id].status !== 'failed')
-    if (phase === 'judging' || !j.looking) j.looking = list[Math.floor(t / 1.7) % Math.max(1, list.length)] ?? 'mistral'
+    if (phase === 'judging' || !j.looking) j.looking = list[Math.floor(t / 1.7) % Math.max(1, list.length)] ?? 'qwen'
     const m = MODELS[j.looking]
     // stand beside the machine, on the side nearer the middle, so the eye stays in view
     const x = m.x + (m.x > 0 ? -1.5 : 1.5)

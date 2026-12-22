@@ -1,7 +1,8 @@
 import { SAMPLE } from './sample'
 
-const OFFLINE =
-  'The server is not running. Start it with “npm run dev” in the Backend folder, or play the sample round.'
+const OFFLINE = import.meta.env.PROD
+  ? 'The server could not be reached. Try again in a moment, or play the sample round.'
+  : 'The server is not running. Start it with “npm run dev” in the Backend folder, or play the sample round.'
 
 // Runs one round and reports each event. Real rounds read the server's stream of
 // one JSON object per line; sample rounds replay a written example.

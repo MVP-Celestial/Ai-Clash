@@ -130,7 +130,9 @@ button:disabled { cursor: default; }
 .key:hover { background: var(--solid-hover); }
 .key:active { transform: scale(0.97); }
 
-.aside { margin: 0.5rem 0 0; }
+.aside { display: flex; gap: 1.25rem; margin: 0.5rem 0 0; }
+.aside a { color: var(--muted); text-decoration: none; transition: color 160ms; }
+.aside a:hover { color: var(--ink); }
 .aside button, .quiet {
   padding: 0; border: 0; background: none; font-weight: 550;
   text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 0.3em;
