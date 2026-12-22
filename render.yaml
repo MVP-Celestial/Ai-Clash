@@ -1,0 +1,23 @@
+# Render reads this file to create the site: New > Blueprint, then pick this repository.
+services:
+  - type: web
+    name: ai-clash
+    runtime: node
+    plan: free
+    region: singapore # cannot be changed after the first deploy
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Render's traffic comes through Cloudflare, which puts the visitor's address here
+      - key: VISITOR_IP_HEADER
+        value: cf-connecting-ip
+      # Render asks for these when it creates the site
+      - key: GROQ_API_KEY
+        sync: false
+      - key: COHERE_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false

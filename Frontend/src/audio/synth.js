@@ -9,8 +9,8 @@ const hz = (name) => {
 }
 
 export const VOICES = {
-  gemini: { pan: -0.55, root: 'e5' },
-  mistral: { pan: 0, root: 'a3' },
+  aya: { pan: -0.55, root: 'e5' },
+  qwen: { pan: 0, root: 'a3' },
   cohere: { pan: 0.55, root: 'c5' },
 }
 
@@ -124,11 +124,11 @@ export function createSynth(ctx) {
     // each mascot says hello in its own way
     voice(id) {
       const { pan } = VOICES[id]
-      if (id === 'gemini') {
+      if (id === 'aya') {
         // twins: the second one answers the first
         run(['e5', 'b5'], 0.07, { length: 0.08, pan: -0.75, level: 0.11 })
         run(['g#5', 'e6'], 0.07, { after: 0.17, length: 0.09, pan: -0.35, level: 0.11 })
-      } else if (id === 'mistral') {
+      } else if (id === 'qwen') {
         tone('a3', { to: 'e4', length: 0.14, wave: 'sawtooth', level: 0.09, pan })
         tone('e4', { after: 0.13, to: 'a3', length: 0.2, wave: 'sawtooth', level: 0.09, pan })
         noise({ length: 0.34, from: 600, to: 3200, level: 0.06, pan })
@@ -136,7 +136,7 @@ export function createSynth(ctx) {
         for (const [i, n] of ['c5', 'g5', 'd5', 'a5', 'e6'].entries()) tone(n, { after: i * 0.055, to: hz(n) * 1.3, length: 0.08, wave: 'sine', level: 0.17, pan: pan + (i - 2) * 0.12 })
       }
     },
-    // a push button: a short click with a note of its own, `which` is 'gemini:button2'
+    // a push button: a short click with a note of its own, `which` is 'aya:button2'
     press(which) {
       const [id, name] = which.split(':')
       const { pan } = VOICES[id]

@@ -7,7 +7,7 @@ import { curvedSlab, outline } from './geometry'
 import { casing } from './materials'
 import { CurvedScreen, Feet, Print, Puck, Slab } from './parts'
 
-// Gemini in the studio: a gaming setup on a slim plinth. A slim curved monitor, a keyboard,
+// Aya in the studio: a gaming setup on a slim plinth. A slim curved monitor, a keyboard,
 // a mouse on its pad and a glass-sided PC tower, all black, lit in RGB.
 // Sizes in metres, in the machine's own space; the floor is at y -0.05.
 //
@@ -22,7 +22,7 @@ const CASE = '/models/pc-case.glb'
 const DESK_SCALE = 0.38 // the keyboard model is 4 units long
 const CASE_SCALE = 0.32 // the tower model is 4.7 units tall
 // the desk half sits left of the machine's centre and the monitor a little smaller, so the
-// tower can stand clear of it with room to spare before Mistral
+// tower can stand clear of it with room to spare before Qwen
 const DESK_X = -0.3
 const SCREEN_SCALE = 0.98
 const TOWER = [1.6, -0.4]
@@ -156,14 +156,14 @@ export function GamingRig({ face }) {
       {/* the plinth, the name on its front */}
       <group position={[PLINTH.x, 0, PLINTH.z]}>
         <Puck size={[PLINTH.w, PLINTH.h, PLINTH.d]} r={0.16} bevel={0.04} material={casing} position-y={TOP - PLINTH.h / 2} />
-        <Print id="gemini" height={0.1} position={[-1.25, TOP - PLINTH.h / 2, PLINTH.d / 2 + 0.003]} />
+        <Print id="aya" height={0.1} position={[-1.25, TOP - PLINTH.h / 2, PLINTH.d / 2 + 0.003]} />
         <Feet at={[[-1.6, 0.8], [1.6, 0.8], [-1.6, -0.8], [1.6, -0.8]]} from={FLOOR} to={FLOOR + PLINTH.feet + 0.02} />
       </group>
 
       {/* the slim curved monitor on a short thin stand */}
       <group position-x={DESK_X}>
       <group position={[0, SCREEN_Y, -0.09]} scale={SCREEN_SCALE}>
-        <CurvedScreen id="gemini" {...MONITOR} rim={0.035} depth={0.05} face={face} />
+        <CurvedScreen id="aya" {...MONITOR} rim={0.035} depth={0.05} face={face} />
         <mesh geometry={parts.back} material={casing} castShadow />
       </group>
       <Slab size={[0.14, SCREEN_Y - TOP, 0.05]} r={0.03} bevel={0.015} material={casing} position={[0, (SCREEN_Y + TOP) / 2 + 0.03, -0.31]} />
