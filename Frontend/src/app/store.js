@@ -12,7 +12,6 @@ const emptyAnswers = () =>
 export const useClash = create((set, get) => ({
   phase: 'idle',
   question: '',
-  sample: false,
   answers: emptyAnswers(),
   modelNames: {},
   finishOrder: [],
@@ -22,13 +21,12 @@ export const useClash = create((set, get) => ({
   focus: 1, // which machine a narrow screen shows
   controller: null,
 
-  ask: async (question, { sample = false } = {}) => {
+  ask: async (question) => {
     get().controller?.abort()
     const controller = new AbortController()
     set({
       phase: 'answering',
       question,
-      sample,
       answers: emptyAnswers(),
       finishOrder: [],
       winner: null,
@@ -67,7 +65,7 @@ export const useClash = create((set, get) => ({
           const ranked = Object.entries(event.scores).sort((a, b) => b[1].score - a[1].score)
           const tied = ranked.length > 1 && ranked[0][1].score === ranked[1][1].score
           const winner = tied ? null : (ranked[0]?.[0] ?? null)
-          if (winner && !sample) useWins.getState().add(winner)
+          if (winner) useWins.getState().add(winner)
           set((s) => ({ phase: 'verdict', winner, focus: winner ? IDS.indexOf(winner) : s.focus }))
           break
         }
@@ -78,7 +76,7 @@ export const useClash = create((set, get) => ({
     }
 
     try {
-      await playRound(question, { sample, signal: controller.signal, onEvent })
+      await playRound(question, { signal: controller.signal, onEvent })
       if (controller.signal.aborted) return
       if (get().phase === 'answering') {
         set({
@@ -96,7 +94,7 @@ export const useClash = create((set, get) => ({
 
   reset: () => {
     get().controller?.abort()
-    set({ phase: 'idle', question: '', answers: emptyAnswers(), finishOrder: [], winner: null, error: null, reading: null, sample: false })
+    set({ phase: 'idle', question: '', answers: emptyAnswers(), finishOrder: [], winner: null, error: null, reading: null })
   },
 
   read: (id) => {

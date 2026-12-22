@@ -15,11 +15,11 @@ const DAY = 24 * 60 * MINUTE
 const limits = () => ({
     visitor: [
         { window: MINUTE, max: number("VISITOR_ROUNDS_PER_MINUTE", 3), message: "That was quick. Wait a minute, then ask again." },
-        { window: DAY, max: number("VISITOR_ROUNDS_PER_DAY", 20), message: "You have used today's rounds. Come back tomorrow, or play the sample round." },
+        { window: DAY, max: number("VISITOR_ROUNDS_PER_DAY", 20), message: "You have used today's rounds. Come back tomorrow." },
     ],
     everyone: [
         { window: MINUTE, max: number("TOTAL_ROUNDS_PER_MINUTE", 4), message: "A lot of people are asking right now. Try again in a minute." },
-        { window: DAY, max: number("TOTAL_ROUNDS_PER_DAY", 90), message: "Today's free rounds are used up. Come back tomorrow, or play the sample round." },
+        { window: DAY, max: number("TOTAL_ROUNDS_PER_DAY", 90), message: "Today's free rounds are used up. Come back tomorrow." },
     ],
 })
 

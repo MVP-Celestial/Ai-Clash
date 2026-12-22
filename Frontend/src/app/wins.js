@@ -13,7 +13,7 @@ function saved() {
   }
 }
 
-// How many real rounds each model has won on this browser. Sample rounds do not count.
+// How many rounds each model has won on this browser.
 export const useWins = create((set, get) => ({
   wins: saved(),
   add: (id) => {

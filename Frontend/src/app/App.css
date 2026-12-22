@@ -130,16 +130,12 @@ button:disabled { cursor: default; }
 .key:hover { background: var(--solid-hover); }
 .key:active { transform: scale(0.97); }
 
-.aside { display: flex; gap: 1.25rem; margin: 0.5rem 0 0; }
-.aside a { color: var(--muted); text-decoration: none; transition: color 160ms; }
-.aside a:hover { color: var(--ink); }
-.aside button, .quiet {
+.quiet {
   padding: 0; border: 0; background: none; font-weight: 550;
   text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 0.3em;
   transition: text-decoration-color 160ms;
 }
-.aside button:hover, .quiet:hover { text-decoration-color: currentColor; }
-.console > .aside { margin: 0; justify-self: end; padding-bottom: 1.0625rem; }
+.quiet:hover { text-decoration-color: currentColor; }
 
 /* scores: a small table, one row per machine */
 .contestants { justify-self: end; width: min(100%, 17rem); }
@@ -204,7 +200,7 @@ button:disabled { cursor: default; }
 
 /* with an answer open, only the question bar stays, under the machine */
 .app[data-reading] .console { right: auto; width: 48vw; grid-template-columns: minmax(0, 1fr); padding-inline: 2.5rem; }
-.app[data-reading] .console :is(.status, .contestants, .aside) { display: none; }
+.app[data-reading] .console :is(.status, .contestants) { display: none; }
 
 @keyframes slide-up { from { transform: translateY(100%); } }
 
@@ -213,7 +209,6 @@ button:disabled { cursor: default; }
 @media (max-width: 72rem) and (min-aspect-ratio: 95/100) {
   .console { grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 2rem; bottom: calc(1.5rem + max(env(safe-area-inset-bottom), var(--keyboard))); }
   .console form { grid-column: 1 / -1; grid-row: 2; }
-  .console > .aside { padding-bottom: 0; }
   .console .contestants { display: flex; gap: 1.5rem; width: auto; }
   .console .contestant { gap: 0.5rem; padding: 0; border: 0; }
   .asked { -webkit-line-clamp: 1; }
@@ -234,8 +229,6 @@ button:disabled { cursor: default; }
   .console .contestant { flex-direction: column; gap: 0; padding: 0.5rem 0 0.375rem; border-top: 1px solid var(--line); border-bottom: 0; line-height: 1.35; }
   .console .contestant[data-winner] { border-top: 2px solid var(--ink); padding-top: calc(0.5rem - 1px); }
   .console form { order: 2; }
-  .console > .aside { order: 3; justify-self: start; padding: 0.25rem 0; }
-  .status .aside { display: none; }
   .switcher {
     display: flex; justify-content: space-between; position: fixed; z-index: 1; pointer-events: none;
     left: 0.75rem; right: 0.75rem; top: 46vh; top: 46dvh;
@@ -256,7 +249,7 @@ button:disabled { cursor: default; }
   .app[data-reading] :is(.console, .settings, .wordmark) { display: none; }
 
   /* typing: only the question bar, right above the keyboard */
-  [data-typing] :is(.console .status, .console .contestants, .console > .aside, .switcher) { display: none; }
+  [data-typing] :is(.console .status, .console .contestants, .switcher) { display: none; }
 }
 
 /* phones on their side */
@@ -272,11 +265,11 @@ button:disabled { cursor: default; }
   .console form { padding: 0.25rem; border-radius: 0.9375rem; }
   .console textarea { padding-block: 0.4375rem; max-height: 4.5rem; }
   .key { padding-block: 0.4375rem; border-radius: 0.6875rem; }
-  .status :is(.asked, .aside) { display: none; }
+  .status .asked { display: none; }
   .reader header { padding: 0.75rem 1.5rem 0.25rem; }
   .reader-body { padding: 1rem calc(1.5rem + env(safe-area-inset-right)) 1rem 1.5rem; }
   .reader h2, .big-score { font-size: 2rem; }
-  [data-typing] .console :is(.status, .contestants, .aside) { display: none; }
+  [data-typing] .console :is(.status, .contestants) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

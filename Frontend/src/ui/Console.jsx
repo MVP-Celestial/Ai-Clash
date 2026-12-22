@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { IDS, MODELS } from '../app/models'
-import { SAMPLE } from '../app/sample'
 import { useClash } from '../app/store'
 import { poke } from '../scene/fx'
 import { useKeyboardInset } from './useKeyboardInset'
@@ -58,7 +57,7 @@ function headline({ phase, winner, answers, error }) {
 
 export function Console() {
   const clash = useClash()
-  const { phase, ask, reset, sample, focus, setFocus } = clash
+  const { phase, ask, reset, focus, setFocus } = clash
   const [draft, setDraft] = useState('')
   const input = useRef(null)
   useKeyboardInset()
@@ -83,13 +82,6 @@ export function Console() {
     poke(IDS[next])
   }
 
-  const samples = (
-    <p className="aside">
-      <button type="button" onClick={() => ask(SAMPLE.question, { sample: true })}>Play a sample round</button>
-      <a href="/credits.html">Credits</a>
-    </p>
-  )
-
   return (
     <section className="console" aria-label="Ask the three AIs">
       <div className="switcher">
@@ -104,8 +96,7 @@ export function Console() {
 
       <div className="status">
         <h1 aria-live="polite" data-error={phase === 'error' || undefined}>{headline(clash)}</h1>
-        {phase !== 'idle' && clash.question && <p className="asked">{sample && 'Sample: '}{clash.question}</p>}
-        {phase !== 'idle' && !busy && samples}
+        {phase !== 'idle' && clash.question && <p className="asked">{clash.question}</p>}
       </div>
 
       <form onSubmit={submit}>
@@ -129,7 +120,7 @@ export function Console() {
           : <button type="submit" className="key">Ask all three</button>}
       </form>
 
-      {phase === 'idle' ? samples : <Contestants />}
+      {phase !== 'idle' && <Contestants />}
     </section>
   )
 }

@@ -1,14 +1,9 @@
-import { SAMPLE } from './sample'
-
 const OFFLINE = import.meta.env.PROD
-  ? 'The server could not be reached. Try again in a moment, or play the sample round.'
-  : 'The server is not running. Start it with “npm run dev” in the Backend folder, or play the sample round.'
+  ? 'The server could not be reached. Try again in a moment.'
+  : 'The server is not running. Start it with “npm run dev” in the Backend folder.'
 
-// Runs one round and reports each event. Real rounds read the server's stream of
-// one JSON object per line; sample rounds replay a written example.
-export async function playRound(question, { sample, signal, onEvent }) {
-  if (sample) return playSample(signal, onEvent)
-
+// Runs one round and reports each event. The server streams one JSON object per line.
+export async function playRound(question, { signal, onEvent }) {
   let res
   try {
     res = await fetch('/api/clash', {
@@ -35,32 +30,4 @@ export async function playRound(question, { sample, signal, onEvent }) {
     buffer = lines.pop()
     for (const line of lines) if (line) onEvent(JSON.parse(line))
   }
-}
-
-const wait = (ms, signal) =>
-  new Promise((resolve, reject) => {
-    const t = setTimeout(resolve, ms)
-    signal.addEventListener('abort', () => {
-      clearTimeout(t)
-      reject(signal.reason)
-    })
-  })
-
-async function playSample(signal, onEvent) {
-  onEvent({ type: 'start', models: {} })
-  await Promise.all(
-    Object.entries(SAMPLE.answers).map(async ([id, { text, delay, pace }]) => {
-      await wait(delay, signal)
-      const started = performance.now()
-      for (const word of text.match(/\s*\S+/g)) {
-        onEvent({ type: 'token', id, text: word })
-        await wait(pace * (0.5 + Math.random()), signal)
-      }
-      onEvent({ type: 'done', id, ms: Math.round(performance.now() - started + delay) })
-    }),
-  )
-  await wait(500, signal)
-  onEvent({ type: 'judging' })
-  await wait(5200, signal)
-  onEvent({ type: 'verdict', scores: SAMPLE.scores })
 }

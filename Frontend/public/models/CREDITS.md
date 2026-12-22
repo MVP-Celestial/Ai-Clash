@@ -10,5 +10,3 @@
   https://sketchfab.com/3d-models/custom-gaming-pc-fbx-file-00bb790319c045058290dfbb4873f3ac,
   licensed CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Changed: converted to glTF, branding,
   labels and logos removed, textures removed, simplified, recoloured, compressed.
-
-Visitors see these credits on /credits.html.
